@@ -33,8 +33,12 @@ public class RegistrarEvaluacionCommandHandler : IRequestHandler<RegistrarEvalua
             ?? throw new KeyNotFoundException($"Paciente {request.PacienteId} no encontrado.");
 
         var medidas = Medidas.Crear(request.Cintura, request.Cadera, request.Imc);
-        var adherencia = Enum.Parse<NivelAdherencia>(request.Adherencia, ignoreCase: true);
-        
+        // TryParse accepts numeric strings such as "99" that are not enum members: IsDefined closes that gap.
+        if (!Enum.TryParse<NivelAdherencia>(request.Adherencia, ignoreCase: true, out var adherencia)
+            || !Enum.IsDefined(adherencia))
+            throw new ArgumentException(
+                $"Adherencia '{request.Adherencia}' no válida. Valores permitidos: {string.Join(", ", Enum.GetNames<NivelAdherencia>())}.");
+
         paciente.RegistrarEvaluacion(request.Fecha, request.Peso, medidas, request.Observaciones, adherencia, request.PlanId);
 
         // Transactional Outbox: el evento se guarda en el mismo GuardarCambios que la evaluación.

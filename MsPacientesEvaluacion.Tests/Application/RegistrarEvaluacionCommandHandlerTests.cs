@@ -44,6 +44,45 @@ public class RegistrarEvaluacionCommandHandlerTests
         uowMock.Verify(u => u.GuardarCambios(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Theory]
+    [InlineData("99")]
+    [InlineData("-1")]
+    [InlineData("Excelente")]
+    [InlineData("")]
+    public async Task Handle_AdherenciaInvalida_LanzaArgumentExceptionSinGuardarNiPublicar(string adherencia)
+    {
+        // Arrange — REGLAS-MINIMAS D2: an undefined value must be a 400, never a persisted value
+        var repoMock = new Mock<IPacienteRepository>();
+        repoMock.Setup(r => r.ObtenerPorId(It.IsAny<PacienteId>())).ReturnsAsync(CrearPaciente());
+        var uowMock = new Mock<IUnitOfWork>();
+        var outboxMock = new Mock<IIntegrationEventOutbox>();
+        var command = CrearCommand(Guid.NewGuid()) with { Adherencia = adherencia };
+        var handler = new RegistrarEvaluacionCommandHandler(repoMock.Object, uowMock.Object, outboxMock.Object);
+
+        // Act & Assert
+        await Assert.ThrowsAsync<ArgumentException>(() => handler.Handle(command, CancellationToken.None));
+        uowMock.Verify(u => u.GuardarCambios(It.IsAny<CancellationToken>()), Times.Never);
+        outboxMock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Handle_AdherenciaEnMinusculas_SeAceptaComoAntes()
+    {
+        // Arrange
+        var paciente = CrearPaciente();
+        var repoMock = new Mock<IPacienteRepository>();
+        repoMock.Setup(r => r.ObtenerPorId(It.IsAny<PacienteId>())).ReturnsAsync(paciente);
+        var uowMock = new Mock<IUnitOfWork>();
+        var command = CrearCommand(Guid.NewGuid()) with { Adherencia = "media" };
+        var handler = new RegistrarEvaluacionCommandHandler(repoMock.Object, uowMock.Object, new Mock<IIntegrationEventOutbox>().Object);
+
+        // Act
+        await handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        uowMock.Verify(u => u.GuardarCambios(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task Handle_PacienteNoExiste_LanzaKeyNotFoundException()
     {
