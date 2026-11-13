@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 namespace MsPacientesEvaluacion.Domain.ValueObjects;
 
 public readonly record struct ConsultaId
@@ -7,7 +8,7 @@ public readonly record struct ConsultaId
     public static ConsultaId Crear() => new(Guid.NewGuid());
     public static ConsultaId De(Guid valor)
     {
-        if (valor == Guid.Empty) throw new ArgumentException("ConsultaId no puede ser un Guid vacío.", nameof(valor));
+        if (valor == Guid.Empty) throw ErroresPaciente.IdInvalido("la consulta");
         return new(valor);
     }
 }

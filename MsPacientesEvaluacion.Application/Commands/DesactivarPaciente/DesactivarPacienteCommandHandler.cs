@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 using MediatR;
 using MsPacientesEvaluacion.Application.Interfaces;
 using MsPacientesEvaluacion.Domain.ValueObjects;
@@ -19,7 +20,7 @@ public class DesactivarPacienteCommandHandler : IRequestHandler<DesactivarPacien
     {
         var pacienteId = PacienteId.De(request.PacienteId);
         var paciente = await _repository.ObtenerPorId(pacienteId)
-            ?? throw new KeyNotFoundException($"Paciente {request.PacienteId} no encontrado.");
+            ?? throw ErroresPaciente.PacienteNoEncontrado(request.PacienteId);
 
         paciente.Desactivar();
 

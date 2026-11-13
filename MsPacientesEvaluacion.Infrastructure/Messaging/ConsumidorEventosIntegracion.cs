@@ -133,6 +133,7 @@ public sealed class ConsumidorEventosIntegracion : BackgroundService
         {
             using var scope = _scopeFactory.CreateScope();
             var context = scope.ServiceProvider.GetRequiredService<PacientesDbContext>();
+            var reloj = scope.ServiceProvider.GetRequiredService<TimeProvider>();
 
             if (await context.EventosProcesados.AnyAsync(e => e.MessageId == messageId, stoppingToken))
             {
@@ -157,7 +158,7 @@ public sealed class ConsumidorEventosIntegracion : BackgroundService
                 MessageId = messageId,
                 RoutingKey = ea.RoutingKey,
                 Payload = json,
-                RecibidoEn = DateTime.UtcNow,
+                RecibidoEn = reloj.GetUtcNow().UtcDateTime,
             });
             await context.SaveChangesAsync(stoppingToken);
 

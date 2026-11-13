@@ -66,6 +66,7 @@ public sealed class OutboxPublisherBackgroundService : BackgroundService
         using var scope = _scopeFactory.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<PacientesDbContext>();
         var publisher = scope.ServiceProvider.GetRequiredService<IEventPublisher>();
+        var reloj = scope.ServiceProvider.GetRequiredService<TimeProvider>();
 
         var pendientes = await context.OutboxMessages
             .Where(m => m.ProcesadoEn == null)
@@ -81,7 +82,7 @@ public sealed class OutboxPublisherBackgroundService : BackgroundService
             try
             {
                 await publisher.PublishRawAsync(mensaje.RoutingKey, mensaje.Payload, mensaje.Id.ToString(), stoppingToken);
-                mensaje.ProcesadoEn = DateTime.UtcNow;
+                mensaje.ProcesadoEn = reloj.GetUtcNow().UtcDateTime;
 
                 _logger.LogInformation(
                     "[Outbox] Publicado {Tipo} (routingKey={RoutingKey}, outboxId={Id}).",

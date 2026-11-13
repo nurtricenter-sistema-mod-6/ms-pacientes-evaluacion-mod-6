@@ -3,18 +3,43 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using MsPacientesEvaluacion.Api.Middleware;
+using MsPacientesEvaluacion.Api.Salud;
 using MsPacientesEvaluacion.Api.ServiceDiscovery;
 using MsPacientesEvaluacion.Application.Commands.RegistrarPaciente;
 using MsPacientesEvaluacion.Infrastructure;
+using MsPacientesEvaluacion.Infrastructure.Messaging;
 using MsPacientesEvaluacion.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddMediatR(cfg =>
-    cfg.RegisterServicesFromAssembly(typeof(RegistrarPacienteCommandHandler).Assembly));
+// S9 (A2): los command handlers viven en Application y los query handlers en Infrastructure;
+// MediatR escanea los dos ensamblados.
+builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(
+    typeof(RegistrarPacienteCommandHandler).Assembly,
+    typeof(PacientesDbContext).Assembly));
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
+
+// S19 (D2): un cuerpo, query o valor de ruta que no se puede leer responde 400
+// {codigo, mensaje}, no un ProblemDetails.
+builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options =>
+{
+    // Los 4xx sin cuerpo (404, 415...) los escribe UseStatusCodePages, no un ProblemDetails.
+    options.SuppressMapClientErrors = true;
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var campo = context.ModelState
+            .Where(e => e.Value?.Errors.Count > 0)
+            .Select(e => e.Key)
+            .FirstOrDefault();
+        var mensaje = string.IsNullOrEmpty(campo)
+            ? "La solicitud no es válida."
+            : $"El campo '{campo}' no tiene un valor válido.";
+        return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new { codigo = "SOLICITUD_INVALIDA", mensaje });
+    };
+});
 builder.Services.AddEndpointsApiExplorer();
 
 // --- Seguridad: JWT ---------------------------------------------------
@@ -43,14 +68,36 @@ builder.Services
             NameClaimType = "name",
             ClockSkew = TimeSpan.FromSeconds(30),
         };
+        // S19: 401 y 403 también responden {codigo, mensaje}.
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                await RespuestasDeError.EscribirAsync(context.Response, StatusCodes.Status401Unauthorized,
+                    "NO_AUTENTICADO", "Se requiere un token válido emitido por el API Gateway.");
+            },
+            OnForbidden = context => RespuestasDeError.EscribirAsync(context.Response, StatusCodes.Status403Forbidden,
+                "ACCESO_DENEGADO", "El rol del usuario no permite esta operación."),
+        };
     });
 
-builder.Services.AddAuthorization();
+// S7 (S3): todo endpoint sin [Authorize]/[AllowAnonymous] exige un usuario autenticado,
+// para que un endpoint nuevo nunca quede abierto por olvido.
+builder.Services.AddAuthorization(options =>
+    options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build());
 
 // --- Service Discovery: Consul -----------------------------------------
 // Esta instancia se anuncia sola en Consul al arrancar (nombre, dirección, puerto) y se
 // da de baja al apagarse. Consul además le hace health check a GET /health cada 10s.
 builder.Services.RegisterServiceToServiceDiscovery(builder.Configuration);
+
+// S8 (H2): /health comprueba la base (SELECT a través del DbContext) y el broker.
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<PacientesDbContext>("base-de-datos")
+    .AddCheck<RabbitMqHealthCheck>("rabbitmq", timeout: TimeSpan.FromSeconds(3));
 
 builder.Services.AddSwaggerGen(options =>
 {
@@ -78,31 +125,31 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build();
 
 // Aplicar migraciones automáticamente al arrancar (igual que MsProduccionAlimentos.Api).
-using (var scope = app.Services.CreateScope())
+// Database:MigrarAlArrancar=false solo lo usan los tests que simulan la base caída.
+if (app.Configuration.GetValue("Database:MigrarAlArrancar", true))
 {
-    var db = scope.ServiceProvider.GetRequiredService<PacientesDbContext>();
-    // Las migraciones son de SQL Server; los tests usan SQLite y crean el esquema desde el modelo.
-    if (db.Database.IsSqlServer())
-        db.Database.Migrate();
-    else
-        db.Database.EnsureCreated();
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<PacientesDbContext>().Database.Migrate();
 }
 
-app.UseExceptionHandler(errorApp =>
+// Primero del pipeline: traduce cualquier fallo de abajo a {codigo, mensaje} una sola vez (S19).
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+// S19: los errores del framework sin cuerpo (ruta inexistente, método no permitido,
+// tipo de contenido no soportado) también responden {codigo, mensaje}.
+app.UseStatusCodePages(async context =>
 {
-    errorApp.Run(async ctx =>
+    var response = context.HttpContext.Response;
+    var (codigo, mensaje) = response.StatusCode switch
     {
-        var ex = ctx.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
-        ctx.Response.StatusCode = ex switch
-        {
-            KeyNotFoundException => 404,
-            InvalidOperationException => 400,
-            ArgumentException => 400,
-            _ => 500
-        };
-        ctx.Response.ContentType = "application/json";
-        await ctx.Response.WriteAsJsonAsync(new { error = ex?.Message });
-    });
+        StatusCodes.Status404NotFound => ("RECURSO_NO_ENCONTRADO", "El recurso solicitado no existe."),
+        StatusCodes.Status405MethodNotAllowed => ("METODO_NO_PERMITIDO", "El método HTTP no está permitido en este recurso."),
+        StatusCodes.Status415UnsupportedMediaType => ("SOLICITUD_INVALIDA", "El tipo de contenido de la solicitud no es válido."),
+        StatusCodes.Status401Unauthorized => ("NO_AUTENTICADO", "Se requiere un token válido emitido por el API Gateway."),
+        StatusCodes.Status403Forbidden => ("ACCESO_DENEGADO", "El rol del usuario no permite esta operación."),
+        _ => ("SOLICITUD_INVALIDA", "La solicitud no es válida."),
+    };
+    await RespuestasDeError.EscribirAsync(response, response.StatusCode, codigo, mensaje);
 });
 
 if (app.Environment.IsDevelopment())
@@ -116,8 +163,11 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 // Lo consulta Consul (Service Discovery) para saber si esta instancia sigue viva.
-// Queda público a propósito: Consul le pega directo, sin token.
-app.MapGet("/health", () => Results.Ok(new { estado = "Healthy" }));
+// Queda público a propósito: Consul le pega directo, sin token. 503 si la base o el broker fallan.
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    ResponseWriter = RespuestaSalud.EscribirAsync,
+}).AllowAnonymous();
 
 app.MapControllers();
 app.Run();

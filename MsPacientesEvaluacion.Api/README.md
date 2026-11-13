@@ -15,6 +15,7 @@ Cuando un nuevo paciente ingresa al sistema, este microservicio registra su info
 | `POST` | `/api/pacientes` | Registra un nuevo paciente con sus datos de contacto y nutricionista asignado |
 | `GET` | `/api/pacientes` | Lista todos los pacientes con resumen de estado y evaluaciones |
 | `GET` | `/api/pacientes/{id}` | Obtiene el detalle completo de un paciente por su Id |
+| `GET` | `/api/pacientes/{id}/evolucion` | Seguimiento de la evolución de las mediciones (consulta inicial + evaluaciones con tendencia) |
 | `POST` | `/api/pacientes/{id}/consulta-inicial` | Registra la consulta inicial con peso, altura y anamnesis |
 | `POST` | `/api/pacientes/{id}/evaluaciones` | Agrega una evaluación de seguimiento con medidas y nivel de adherencia |
 | `POST` | `/api/pacientes/{id}/asignar-nutricionista` | Reasigna el nutricionista responsable del paciente |
@@ -24,9 +25,9 @@ Cuando un nuevo paciente ingresa al sistema, este microservicio registra su info
 
 - **Domain-Driven Design (DDD):** Aggregate Root (`Paciente`), Entities (`ConsultaInicial`, `Anamnesis`, `EvaluacionSeguimiento`), Value Objects (`PacienteId`, `DatosContacto`, `Medidas`), Domain Events (`PacienteRegistrado`)
 - **Clean Architecture:** capas Domain → Application → Infrastructure → Api, sin dependencias invertidas
-- **CQRS con MediatR 14:** Commands para escritura (5 handlers), Queries para lectura (2 handlers), sin acoplamiento entre capas
+- **CQRS con MediatR 12.5.0** (pineado: desde la 13 exige licencia): Commands para escritura (5 handlers) en Application, Queries para lectura (3 handlers) en Infrastructure
 - **Unit of Work:** una sola llamada a `IUnitOfWork.GuardarCambios()` por Command — todos los cambios en una transacción
-- **Proyecciones directas a DTO:** los Query Handlers usan `IPacientesDbContext` con `.Select()` directo, sin materializar el agregado completo
+- **Lecturas en Infrastructure (A2):** los Query Handlers (`Infrastructure/Queries`) usan el `PacientesDbContext` con `AsNoTracking()` y proyección a DTO; Application no referencia EF Core
 - **Entity Framework Core 8** con SQL Server / LocalDB — `OwnsOne` anidado para `ConsultaInicial` + `Anamnesis`, `OwnsMany` en tabla separada para `EvaluacionSeguimiento`
 - **Value Objects tipados** para IDs (`PacienteId`, `ConsultaId`, `EvaluacionId`, `AnamnesisId`) con validación en construcción
 

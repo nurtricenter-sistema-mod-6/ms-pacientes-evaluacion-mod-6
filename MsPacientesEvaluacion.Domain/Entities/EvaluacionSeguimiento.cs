@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 using MsPacientesEvaluacion.Domain.Enums;
 using MsPacientesEvaluacion.Domain.ValueObjects;
 
@@ -30,8 +31,8 @@ public class EvaluacionSeguimiento
     public static EvaluacionSeguimiento Registrar(DateOnly fecha, decimal peso, Medidas medidas,
         string observaciones, NivelAdherencia adherencia, Guid planId)
     {
-        if (peso <= 0) throw new ArgumentException("El peso debe ser mayor a cero.", nameof(peso));
-        ArgumentNullException.ThrowIfNull(medidas);
+        if (peso <= 0) throw ErroresPaciente.PesoInvalido();
+        if (medidas is null) throw ErroresPaciente.MedidasRequeridas();
 
         return new(EvaluacionId.Crear(), fecha, peso, medidas, observaciones ?? string.Empty, adherencia, planId);
     }
@@ -42,7 +43,7 @@ public class EvaluacionSeguimiento
     /// </summary>
     public string CompararConAnterior(EvaluacionSeguimiento anterior)
     {
-        ArgumentNullException.ThrowIfNull(anterior);
+        if (anterior is null) throw ErroresPaciente.EvaluacionAnteriorRequerida();
         return Peso < anterior.Peso ? "MEJORA"
              : Peso == anterior.Peso ? "ESTABLE"
              : "RETROCESO";

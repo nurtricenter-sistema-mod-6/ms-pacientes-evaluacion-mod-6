@@ -1,61 +1,83 @@
-// Se usa SQLite embebido porque LocalDB, Docker/Testcontainers y SQL Server Express no están
-// disponibles/funcionales en esta máquina; SQLite sigue ejecutando SQL real contra una base
-// de datos real, cumpliendo el objetivo de integration testing sin depender de infraestructura externa.
-
+using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MsPacientesEvaluacion.Infrastructure.Persistence;
+using Testcontainers.MsSql;
 using Xunit;
 
 namespace MsPacientesEvaluacion.IntegrationTests.Infrastructure;
 
-public class PacientesApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+/// <summary>
+/// Levanta la API contra un SQL Server real (Testcontainers) con las migraciones reales
+/// aplicadas al arrancar (Program.cs), sin broker ni Consul. El contenedor es propio de esta
+/// fábrica: los tests no comparten base con nada más y cada uno crea sus propios pacientes,
+/// así que no se borra ni se trunca ningún dato.
+/// </summary>
+public sealed class PacientesApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly string _dbPath =
-        Path.Combine(Path.GetTempPath(), $"nurtricenter_test_pacientes_{Guid.NewGuid():N}.db");
+    // S21/S23: instante fijo (10:30 en La Paz) para las fechas de auditoría.
+    public static readonly DateTimeOffset InstanteFijo = new(2026, 11, 12, 14, 30, 0, TimeSpan.Zero);
 
-    private string ConnectionString => $"Data Source={_dbPath}";
+    private readonly MsSqlContainer _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
 
-    public async Task InitializeAsync()
+    public RelojFijo Reloj { get; } = new(InstanteFijo);
+
+    private string ConnectionString => new SqlConnectionStringBuilder(_sql.GetConnectionString())
     {
-        using var scope = Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<PacientesDbContext>();
-        await context.Database.EnsureCreatedAsync();
-    }
+        InitialCatalog = "NurTricenterPacientesTests",
+    }.ConnectionString;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.ConfigureTestServices(services =>
-        {
-            var descriptor = services.SingleOrDefault(d =>
-                d.ServiceType == typeof(DbContextOptions<PacientesDbContext>));
-            if (descriptor != null) services.Remove(descriptor);
-
-            services.AddDbContext<PacientesDbContext>(options =>
-                options.UseSqlite(ConnectionString));
-        });
-
         builder.UseEnvironment("Test");
+        // El proveedor EventLog de Windows puede recibir logs de los servicios en segundo plano
+        // después de liberar el host y romper la limpieza de la colección: los tests solo usan consola.
+        builder.ConfigureLogging(logging => logging.ClearProviders().AddConsole());
+        builder.UseSetting("RabbitMq:Habilitado", "false");
+        builder.UseSetting("ServiceDiscovery:ServiceId", "");
+
+        builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<DbContextOptions<PacientesDbContext>>();
+            services.AddDbContext<PacientesDbContext>(options => options.UseSqlServer(ConnectionString));
+
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Reloj);
+        });
     }
 
-    public async Task ResetDatabaseAsync()
+    public async Task InitializeAsync()
     {
-        using var scope = Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<PacientesDbContext>();
-        await context.Database.EnsureDeletedAsync();
-        await context.Database.EnsureCreatedAsync();
+        await _sql.StartAsync();
+        // Construye el host: Program.cs aplica las migraciones reales al arrancar.
+        _ = Services;
     }
 
-    public new async Task DisposeAsync()
+    async Task IAsyncLifetime.DisposeAsync()
     {
-        using var scope = Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<PacientesDbContext>();
-        await context.Database.EnsureDeletedAsync();
-
-        if (File.Exists(_dbPath))
-            File.Delete(_dbPath);
+        await base.DisposeAsync();
+        await _sql.DisposeAsync();
     }
+}
+
+[CollectionDefinition(Nombre)]
+public sealed class ApiCollection : ICollectionFixture<PacientesApiFactory>
+{
+    public const string Nombre = "api-pacientes";
+}
+
+/// <summary>Reloj fijo y modificable (adelante o atrás), compartido por la app y los tests (S21).</summary>
+public sealed class RelojFijo : TimeProvider
+{
+    private DateTimeOffset _ahora;
+
+    public RelojFijo(DateTimeOffset ahora) => _ahora = ahora;
+
+    public void SetUtcNow(DateTimeOffset ahora) => _ahora = ahora;
+
+    public override DateTimeOffset GetUtcNow() => _ahora.ToUniversalTime();
 }

@@ -22,7 +22,7 @@ public class RegistrarPacienteCommandHandlerTests
         uowMock.Setup(u => u.GuardarCambios(It.IsAny<CancellationToken>())).ReturnsAsync(1);
         var outboxMock = new Mock<IIntegrationEventOutbox>();
 
-        var handler = new RegistrarPacienteCommandHandler(repoMock.Object, uowMock.Object, outboxMock.Object);
+        var handler = new RegistrarPacienteCommandHandler(repoMock.Object, uowMock.Object, outboxMock.Object, TimeProvider.System);
 
         // Act
         await handler.Handle(CrearCommand(), CancellationToken.None);
@@ -40,7 +40,7 @@ public class RegistrarPacienteCommandHandlerTests
         uowMock.Setup(u => u.GuardarCambios(It.IsAny<CancellationToken>())).ReturnsAsync(1);
         var outboxMock = new Mock<IIntegrationEventOutbox>();
 
-        var handler = new RegistrarPacienteCommandHandler(repoMock.Object, uowMock.Object, outboxMock.Object);
+        var handler = new RegistrarPacienteCommandHandler(repoMock.Object, uowMock.Object, outboxMock.Object, TimeProvider.System);
 
         // Act
         await handler.Handle(CrearCommand(), CancellationToken.None);
@@ -58,7 +58,7 @@ public class RegistrarPacienteCommandHandlerTests
         uowMock.Setup(u => u.GuardarCambios(It.IsAny<CancellationToken>())).ReturnsAsync(1);
         var outboxMock = new Mock<IIntegrationEventOutbox>();
 
-        var handler = new RegistrarPacienteCommandHandler(repoMock.Object, uowMock.Object, outboxMock.Object);
+        var handler = new RegistrarPacienteCommandHandler(repoMock.Object, uowMock.Object, outboxMock.Object, TimeProvider.System);
 
         // Act
         var resultado = await handler.Handle(CrearCommand(), CancellationToken.None);
@@ -76,7 +76,7 @@ public class RegistrarPacienteCommandHandlerTests
         uowMock.Setup(u => u.GuardarCambios(It.IsAny<CancellationToken>())).ReturnsAsync(1);
         var outboxMock = new Mock<IIntegrationEventOutbox>();
 
-        var handler = new RegistrarPacienteCommandHandler(repoMock.Object, uowMock.Object, outboxMock.Object);
+        var handler = new RegistrarPacienteCommandHandler(repoMock.Object, uowMock.Object, outboxMock.Object, TimeProvider.System);
 
         // Act
         await handler.Handle(CrearCommand(), CancellationToken.None);

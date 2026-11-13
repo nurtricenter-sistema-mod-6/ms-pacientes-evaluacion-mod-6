@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 using MsPacientesEvaluacion.Domain.ValueObjects;
 
 namespace MsPacientesEvaluacion.Tests.Domain;
@@ -18,6 +19,7 @@ public class DatosContactoTests
     public void Crear_EmailVacio_LanzaArgumentException()
     {
         // Arrange & Act & Assert
-        Assert.Throws<ArgumentException>(() => DatosContacto.Crear("", "Calle 10 #5-20", "3001234567"));
+        var ex = Assert.Throws<DomainException>(() => DatosContacto.Crear("", "Calle 10 #5-20", "3001234567"));
+        Assert.Equal("EMAIL_REQUERIDO", ex.Codigo);
     }
 }

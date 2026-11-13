@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 namespace MsPacientesEvaluacion.Domain.ValueObjects;
 
 public sealed record DatosContacto
@@ -17,9 +18,9 @@ public sealed record DatosContacto
 
     public static DatosContacto Crear(string email, string direccion, string telefono)
     {
-        if (string.IsNullOrWhiteSpace(email)) throw new ArgumentException("El email no puede estar vacío.", nameof(email));
-        if (string.IsNullOrWhiteSpace(direccion)) throw new ArgumentException("La dirección no puede estar vacía.", nameof(direccion));
-        if (string.IsNullOrWhiteSpace(telefono)) throw new ArgumentException("El teléfono no puede estar vacío.", nameof(telefono));
+        if (string.IsNullOrWhiteSpace(email)) throw ErroresPaciente.EmailRequerido();
+        if (string.IsNullOrWhiteSpace(direccion)) throw ErroresPaciente.DireccionRequerida();
+        if (string.IsNullOrWhiteSpace(telefono)) throw ErroresPaciente.TelefonoRequerido();
         return new(email, direccion, telefono);
     }
 }

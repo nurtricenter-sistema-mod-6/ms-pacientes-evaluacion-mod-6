@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using MsPacientesEvaluacion.Application.Interfaces;
 using MsPacientesEvaluacion.Application.IntegrationEvents.Manejadores;
@@ -18,12 +19,14 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        // S21: reloj inyectable; los tests lo reemplazan por uno fijo.
+        services.TryAddSingleton(TimeProvider.System);
+
         services.AddDbContext<PacientesDbContext>(options =>
             options.UseSqlServer(configuration.GetConnectionString("PacientesConnection")));
 
         services.AddScoped<IPacienteRepository, PacienteRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
-        services.AddScoped<IPacientesDbContext>(sp => sp.GetRequiredService<PacientesDbContext>());
 
         // Mensajería (RabbitMQ, exchange topic "nurtricenter.events"). Toda la comunicación
         // con los demás microservicios es asíncrona por aquí; no hay llamadas HTTP entre servicios.

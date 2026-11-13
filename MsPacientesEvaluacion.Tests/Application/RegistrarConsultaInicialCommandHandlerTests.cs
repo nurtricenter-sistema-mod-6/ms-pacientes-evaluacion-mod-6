@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 using Moq;
 using MsPacientesEvaluacion.Application.Commands.RegistrarConsultaInicial;
 using MsPacientesEvaluacion.Application.Interfaces;
@@ -56,7 +57,9 @@ public class RegistrarConsultaInicialCommandHandlerTests
         var handler = new RegistrarConsultaInicialCommandHandler(repoMock.Object, uowMock.Object);
 
         // Act & Assert
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => handler.Handle(command, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal("PACIENTE_NO_ENCONTRADO", ex.Codigo);
+        Assert.Equal(TipoError.NoEncontrado, ex.Tipo);
     }
 
     [Fact]
@@ -77,6 +80,7 @@ public class RegistrarConsultaInicialCommandHandlerTests
         var handler = new RegistrarConsultaInicialCommandHandler(repoMock.Object, uowMock.Object);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(command, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal("CONSULTA_INICIAL_YA_REGISTRADA", ex.Codigo);
     }
 }

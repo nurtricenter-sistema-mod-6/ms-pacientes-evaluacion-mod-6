@@ -33,14 +33,14 @@ public class ProviderStateController : ControllerBase
 
     private async Task SembrarPacienteExistente()
     {
-        // Limpiar tabla primero para evitar duplicados
-        await _context.Database.ExecuteSqlRawAsync("DELETE FROM Pacientes");
-
         // Insertar directamente via SQL para poder fijar el Id al Guid que el contrato espera.
         // Paciente.Registrar() genera el PacienteId internamente (PacienteId.Crear()),
         // por lo que no es posible especificar un Guid fijo usando el dominio.
         // Solo se insertan las columnas requeridas (no nulas); ConsultaInicial y Anamnesis son opcionales.
+        // Idempotente: si el estado ya se preparó en otra interacción, no se vuelve a insertar
+        // (no se borra nada de la base del contenedor).
         await _context.Database.ExecuteSqlRawAsync(@"
+            IF NOT EXISTS (SELECT 1 FROM Pacientes WHERE Id = '11111111-1111-1111-1111-111111111111')
             INSERT INTO Pacientes (
                 Id,
                 Nombre,

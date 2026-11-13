@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using MsPacientesEvaluacion.Application.Interfaces;
 using MsPacientesEvaluacion.Domain.Aggregates;
 using MsPacientesEvaluacion.Domain.Enums;
 using MsPacientesEvaluacion.Domain.ValueObjects;
@@ -8,15 +7,31 @@ using MsPacientesEvaluacion.Infrastructure.Outbox;
 
 namespace MsPacientesEvaluacion.Infrastructure.Persistence;
 
-public class PacientesDbContext : DbContext, IPacientesDbContext
+public class PacientesDbContext : DbContext
 {
-    public PacientesDbContext(DbContextOptions<PacientesDbContext> options) : base(options) { }
+    private readonly TimeProvider _reloj;
+
+    public PacientesDbContext(DbContextOptions<PacientesDbContext> options, TimeProvider reloj) : base(options)
+    {
+        _reloj = reloj;
+    }
 
     public DbSet<Paciente> Pacientes => Set<Paciente>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<EventoProcesado> EventosProcesados => Set<EventoProcesado>();
 
-    IQueryable<Paciente> IPacientesDbContext.Pacientes => Pacientes;
+    // S23: las fechas de auditoría las fija la persistencia, nunca el handler.
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        Auditoria.Aplicar(ChangeTracker, _reloj);
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        Auditoria.Aplicar(ChangeTracker, _reloj);
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -45,6 +60,10 @@ public class PacientesDbContext : DbContext, IPacientesDbContext
                 .HasConversion(e => e.ToString(), s => Enum.Parse<EstadoPaciente>(s))
                 .HasMaxLength(20);
 
+            // S23: auditoría de la raíz; las filas existentes se completan con el valor por defecto.
+            entity.Property<DateTimeOffset>(Auditoria.Creacion).HasDefaultValueSql(Auditoria.ValorPorDefectoSql).IsRequired();
+            entity.Property<DateTimeOffset>(Auditoria.Modificacion).HasDefaultValueSql(Auditoria.ValorPorDefectoSql).IsRequired();
+
             entity.OwnsOne(p => p.Contacto, contacto =>
             {
                 contacto.Property(c => c.Email).HasColumnName("Contacto_Email").HasMaxLength(200);
@@ -65,6 +84,11 @@ public class PacientesDbContext : DbContext, IPacientesDbContext
                 consulta.Property(c => c.Altura)
                     .HasColumnName("ConsultaInicial_Altura")
                     .HasPrecision(5, 2);
+
+                // S23: la consulta es opcional y comparte la tabla Pacientes: columnas nulas sin
+                // valor por defecto (la migración completa solo las filas que tienen consulta).
+                consulta.Property<DateTimeOffset>(Auditoria.Creacion).HasColumnName("ConsultaInicial_FechaCreacion");
+                consulta.Property<DateTimeOffset>(Auditoria.Modificacion).HasColumnName("ConsultaInicial_FechaModificacion");
 
                 consulta.OwnsOne(c => c.Anamnesis, anamnesis =>
                 {
@@ -98,6 +122,9 @@ public class PacientesDbContext : DbContext, IPacientesDbContext
                 evaluacion.Property(e => e.Peso).HasPrecision(8, 2);
                 evaluacion.Property(e => e.Observaciones).HasMaxLength(1000);
                 evaluacion.Property(e => e.PlanId).IsRequired();
+
+                evaluacion.Property<DateTimeOffset>(Auditoria.Creacion).HasDefaultValueSql(Auditoria.ValorPorDefectoSql).IsRequired();
+                evaluacion.Property<DateTimeOffset>(Auditoria.Modificacion).HasDefaultValueSql(Auditoria.ValorPorDefectoSql).IsRequired();
 
                 evaluacion.Property(e => e.Adherencia)
                     .HasConversion(a => a.ToString(), s => Enum.Parse<Domain.Enums.NivelAdherencia>(s))

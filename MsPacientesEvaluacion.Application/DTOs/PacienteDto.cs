@@ -5,4 +5,6 @@ public record PacienteDto(
     string Nombre,
     string Apellido,
     string Estado,
-    int TotalEvaluaciones);
+    int TotalEvaluaciones,
+    DateTimeOffset FechaCreacion,
+    DateTimeOffset FechaModificacion);

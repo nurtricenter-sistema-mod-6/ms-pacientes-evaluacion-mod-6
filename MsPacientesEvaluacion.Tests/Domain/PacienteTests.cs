@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 using MsPacientesEvaluacion.Domain.Aggregates;
 using MsPacientesEvaluacion.Domain.Entities;
 using MsPacientesEvaluacion.Domain.Enums;
@@ -78,8 +79,10 @@ public class PacienteTests
         paciente.RegistrarConsultaInicial(DateOnly.FromDateTime(DateTime.Today), 65m, 1.65m, anamnesis);
 
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() =>
+        var ex = Assert.Throws<DomainException>(() =>
             paciente.RegistrarConsultaInicial(DateOnly.FromDateTime(DateTime.Today), 70m, 1.65m, anamnesis));
+        Assert.Equal("CONSULTA_INICIAL_YA_REGISTRADA", ex.Codigo);
+        Assert.Equal(TipoError.Conflicto, ex.Tipo);
     }
 
     // --- Desactivar ---
@@ -105,7 +108,9 @@ public class PacienteTests
         paciente.Desactivar();
 
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => paciente.Desactivar());
+        var ex = Assert.Throws<DomainException>(() => paciente.Desactivar());
+        Assert.Equal("PACIENTE_YA_INACTIVO", ex.Codigo);
+        Assert.Equal(TipoError.Conflicto, ex.Tipo);
     }
 
     // --- RegistrarEvaluacion ---

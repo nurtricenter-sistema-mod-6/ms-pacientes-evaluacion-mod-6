@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 using MediatR;
 using MsPacientesEvaluacion.Application.Interfaces;
 using MsPacientesEvaluacion.Domain.Entities;
@@ -20,7 +21,7 @@ public class RegistrarConsultaInicialCommandHandler : IRequestHandler<RegistrarC
     {
         var pacienteId = PacienteId.De(request.PacienteId);
         var paciente = await _repository.ObtenerPorId(pacienteId)
-            ?? throw new KeyNotFoundException($"Paciente {request.PacienteId} no encontrado.");
+            ?? throw ErroresPaciente.PacienteNoEncontrado(request.PacienteId);
 
         var anamnesis = Anamnesis.Registrar(
             request.HabitosAlimenticios,

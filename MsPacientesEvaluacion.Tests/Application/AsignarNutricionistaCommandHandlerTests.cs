@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 using Moq;
 using MsPacientesEvaluacion.Application.Commands.AsignarNutricionista;
 using MsPacientesEvaluacion.Application.Interfaces;
@@ -48,6 +49,8 @@ public class AsignarNutricionistaCommandHandlerTests
         var handler = new AsignarNutricionistaCommandHandler(repoMock.Object, uowMock.Object);
 
         // Act & Assert
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => handler.Handle(command, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal("PACIENTE_NO_ENCONTRADO", ex.Codigo);
+        Assert.Equal(TipoError.NoEncontrado, ex.Tipo);
     }
 }

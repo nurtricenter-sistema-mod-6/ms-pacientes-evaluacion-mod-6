@@ -12,15 +12,18 @@ public class RegistrarPacienteCommandHandler : IRequestHandler<RegistrarPaciente
     private readonly IPacienteRepository _repository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IIntegrationEventOutbox _outbox;
+    private readonly TimeProvider _reloj;
 
     public RegistrarPacienteCommandHandler(
         IPacienteRepository repository,
         IUnitOfWork unitOfWork,
-        IIntegrationEventOutbox outbox)
+        IIntegrationEventOutbox outbox,
+        TimeProvider reloj)
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
         _outbox = outbox;
+        _reloj = reloj;
     }
 
     public async Task<Guid> Handle(RegistrarPacienteCommand request, CancellationToken cancellationToken)
@@ -52,7 +55,7 @@ public class RegistrarPacienteCommandHandler : IRequestHandler<RegistrarPaciente
                     pacienteRegistrado.Nombre,
                     paciente.NroIdentificacion ?? string.Empty,
                     new ContactoPaciente(paciente.Contacto.Telefono, paciente.Contacto.Email, paciente.Contacto.Direccion),
-                    pacienteRegistrado.FechaRegistro);
+                    _reloj.GetUtcNow().UtcDateTime); // S21: instante del reloj inyectado, en UTC
 
                 _outbox.Enqueuear("paciente.registrado", integrationEvent);
             }

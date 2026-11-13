@@ -14,10 +14,12 @@ namespace MsPacientesEvaluacion.Infrastructure.Outbox;
 public sealed class EfOutboxWriter : IIntegrationEventOutbox
 {
     private readonly PacientesDbContext _context;
+    private readonly TimeProvider _reloj;
 
-    public EfOutboxWriter(PacientesDbContext context)
+    public EfOutboxWriter(PacientesDbContext context, TimeProvider reloj)
     {
         _context = context;
+        _reloj = reloj;
     }
 
     public void Enqueuear(string routingKey, object integrationEvent)
@@ -28,7 +30,7 @@ public sealed class EfOutboxWriter : IIntegrationEventOutbox
             Tipo = integrationEvent.GetType().Name,
             RoutingKey = routingKey,
             Payload = JsonSerializer.Serialize(integrationEvent, integrationEvent.GetType(), JsonEventos.Opciones),
-            OcurridoEn = DateTime.UtcNow,
+            OcurridoEn = _reloj.GetUtcNow().UtcDateTime, // S21: instante del reloj inyectado, en UTC
             ProcesadoEn = null,
         };
 

@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 namespace MsPacientesEvaluacion.Domain.ValueObjects;
 
 public sealed record Medidas
@@ -17,9 +18,9 @@ public sealed record Medidas
 
     public static Medidas Crear(decimal cintura, decimal cadera, decimal imc)
     {
-        if (cintura <= 0) throw new ArgumentException("La cintura debe ser mayor a cero.", nameof(cintura));
-        if (cadera <= 0) throw new ArgumentException("La cadera debe ser mayor a cero.", nameof(cadera));
-        if (imc <= 0) throw new ArgumentException("El IMC debe ser mayor a cero.", nameof(imc));
+        if (cintura <= 0) throw ErroresPaciente.CinturaInvalida();
+        if (cadera <= 0) throw ErroresPaciente.CaderaInvalida();
+        if (imc <= 0) throw ErroresPaciente.ImcInvalido();
         return new(cintura, cadera, imc);
     }
 }

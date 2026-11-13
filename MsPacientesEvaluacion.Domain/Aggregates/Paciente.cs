@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 using MsPacientesEvaluacion.Domain.Entities;
 using MsPacientesEvaluacion.Domain.Enums;
 using MsPacientesEvaluacion.Domain.Events;
@@ -46,10 +47,10 @@ public class Paciente
     public static Paciente Registrar(string nombre, string apellido, DateOnly fechaNacimiento,
         DatosContacto contacto, Guid nutricionistaId, string? nroIdentificacion = null)
     {
-        if (string.IsNullOrWhiteSpace(nombre)) throw new ArgumentException("El nombre no puede estar vacío.", nameof(nombre));
-        if (string.IsNullOrWhiteSpace(apellido)) throw new ArgumentException("El apellido no puede estar vacío.", nameof(apellido));
-        if (nutricionistaId == Guid.Empty) throw new ArgumentException("NutricionistaId no puede ser un Guid vacío.", nameof(nutricionistaId));
-        ArgumentNullException.ThrowIfNull(contacto);
+        if (string.IsNullOrWhiteSpace(nombre)) throw ErroresPaciente.NombreRequerido();
+        if (string.IsNullOrWhiteSpace(apellido)) throw ErroresPaciente.ApellidoRequerido();
+        if (nutricionistaId == Guid.Empty) throw ErroresPaciente.NutricionistaRequerido();
+        if (contacto is null) throw ErroresPaciente.ContactoRequerido();
 
         var paciente = new Paciente(PacienteId.Crear(), nombre, apellido, fechaNacimiento, contacto, nutricionistaId,
             string.IsNullOrWhiteSpace(nroIdentificacion) ? null : nroIdentificacion.Trim());
@@ -60,7 +61,7 @@ public class Paciente
     public void RegistrarConsultaInicial(DateOnly fecha, decimal peso, decimal altura, Anamnesis anamnesis)
     {
         if (ConsultaInicial is not null)
-            throw new InvalidOperationException("El paciente ya tiene una consulta inicial registrada.");
+            throw ErroresPaciente.ConsultaInicialYaRegistrada();
 
         ConsultaInicial = Entities.ConsultaInicial.Registrar(fecha, peso, altura, anamnesis);
         Estado = EstadoPaciente.EnEvaluacion;
@@ -76,15 +77,30 @@ public class Paciente
     public void AsignarNutricionista(Guid nutricionistaId)
     {
         if (nutricionistaId == Guid.Empty)
-            throw new ArgumentException("NutricionistaId no puede ser un Guid vacío.", nameof(nutricionistaId));
+            throw ErroresPaciente.NutricionistaRequerido();
         NutricionistaId = nutricionistaId;
     }
 
     public void Desactivar()
     {
         if (Estado == EstadoPaciente.Inactivo)
-            throw new InvalidOperationException("El paciente ya está inactivo.");
+            throw ErroresPaciente.PacienteYaInactivo();
         Estado = EstadoPaciente.Inactivo;
+    }
+
+    /// <summary>
+    /// S14: evolución de las mediciones del paciente. Las evaluaciones se ordenan por fecha y
+    /// cada una se compara con la anterior (<see cref="EvaluacionSeguimiento.CompararConAnterior"/>);
+    /// la primera no tiene tendencia.
+    /// </summary>
+    public IReadOnlyList<SeguimientoEvaluacion> EvolucionDeMediciones()
+    {
+        var ordenadas = _evaluaciones.OrderBy(e => e.Fecha).ToList();
+        return ordenadas
+            .Select((evaluacion, i) => new SeguimientoEvaluacion(
+                evaluacion,
+                i == 0 ? null : evaluacion.CompararConAnterior(ordenadas[i - 1])))
+            .ToList();
     }
 
     public void LimpiarEventos() => _eventos.Clear();

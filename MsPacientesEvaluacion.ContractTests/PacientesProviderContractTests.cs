@@ -16,16 +16,18 @@ public class PacientesProviderContractTests : IClassFixture<PacientesProviderFac
         _factory = factory;
         _output = output;
 
-        // Inicializar la base de datos SQLite con el esquema
+        // Arranca el host contra el SQL Server del contenedor (migraciones reales).
         _factory.InitializeDatabase();
     }
 
     [Fact]
     public void VerificarContratoConMsProduccionAlimentos()
     {
+        // El pact lo escribe el consumidor (ms-produccion-alimentos, ContractTests) en su
+        // propia carpeta pacts/; el proveedor solo lo lee desde allí.
         var pactPath = Path.Combine(
             Directory.GetCurrentDirectory(),
-            "..", "..", "..", "..", "pacts",
+            "..", "..", "..", "..", "..", "ms-produccion-alimentos", "pacts",
             "MsProduccionAlimentos-MsPacientesEvaluacion.json");
 
         // ServerUri es la URL real de Kestrel (ej. http://127.0.0.1:54321)

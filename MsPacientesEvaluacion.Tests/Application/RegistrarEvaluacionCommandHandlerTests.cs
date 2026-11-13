@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 using Moq;
 using MsPacientesEvaluacion.Application.Commands.RegistrarEvaluacion;
 using MsPacientesEvaluacion.Application.Interfaces;
@@ -60,7 +61,8 @@ public class RegistrarEvaluacionCommandHandlerTests
         var handler = new RegistrarEvaluacionCommandHandler(repoMock.Object, uowMock.Object, outboxMock.Object);
 
         // Act & Assert
-        await Assert.ThrowsAsync<ArgumentException>(() => handler.Handle(command, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal("ADHERENCIA_INVALIDA", ex.Codigo);
         uowMock.Verify(u => u.GuardarCambios(It.IsAny<CancellationToken>()), Times.Never);
         outboxMock.VerifyNoOtherCalls();
     }
@@ -96,6 +98,8 @@ public class RegistrarEvaluacionCommandHandlerTests
         var handler = new RegistrarEvaluacionCommandHandler(repoMock.Object, uowMock.Object, new Mock<IIntegrationEventOutbox>().Object);
 
         // Act & Assert
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => handler.Handle(command, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal("PACIENTE_NO_ENCONTRADO", ex.Codigo);
+        Assert.Equal(TipoError.NoEncontrado, ex.Tipo);
     }
 }

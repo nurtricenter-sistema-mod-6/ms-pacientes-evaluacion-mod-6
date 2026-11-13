@@ -9,4 +9,6 @@ public record PacienteDetalleDto(
     string Email,
     string Telefono,
     bool TieneConsultaInicial,
-    int TotalEvaluaciones);
+    int TotalEvaluaciones,
+    DateTimeOffset FechaCreacion,
+    DateTimeOffset FechaModificacion);

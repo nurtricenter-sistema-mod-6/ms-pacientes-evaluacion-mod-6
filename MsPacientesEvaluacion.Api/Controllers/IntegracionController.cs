@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MsPacientesEvaluacion.Api.Seguridad;
 using MsPacientesEvaluacion.Application.Interfaces;
 
 namespace MsPacientesEvaluacion.Api.Controllers;
@@ -11,9 +12,11 @@ namespace MsPacientesEvaluacion.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/integracion")]
-[Authorize(Roles = "admin")]
+[Authorize(Roles = Roles.Admin)]
 public class IntegracionController : ControllerBase
 {
+    private const int CantidadMaxima = 200;
+
     private readonly IReceivedIntegrationEventsStore _store;
 
     public IntegracionController(IReceivedIntegrationEventsStore store)
@@ -24,6 +27,10 @@ public class IntegracionController : ControllerBase
     [HttpGet("eventos-recibidos")]
     public async Task<IActionResult> ObtenerEventosRecibidos([FromQuery] int cantidad = 20, CancellationToken cancellationToken = default)
     {
+        // S19: una cantidad fuera de rango es un error de entrada (400), no un fallo de la base.
+        if (cantidad is < 1 or > CantidadMaxima)
+            return BadRequest(new { codigo = "CANTIDAD_INVALIDA", mensaje = $"La cantidad debe estar entre 1 y {CantidadMaxima}." });
+
         var eventos = await _store.ObtenerUltimosAsync(cantidad, cancellationToken);
         return Ok(eventos);
     }

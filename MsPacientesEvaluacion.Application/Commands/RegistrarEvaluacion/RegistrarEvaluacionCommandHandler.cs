@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 using MediatR;
 using MsPacientesEvaluacion.Application.Interfaces;
 using MsPacientesEvaluacion.Application.IntegrationEvents;
@@ -30,14 +31,13 @@ public class RegistrarEvaluacionCommandHandler : IRequestHandler<RegistrarEvalua
     {
         var pacienteId = PacienteId.De(request.PacienteId);
         var paciente = await _repository.ObtenerPorId(pacienteId)
-            ?? throw new KeyNotFoundException($"Paciente {request.PacienteId} no encontrado.");
+            ?? throw ErroresPaciente.PacienteNoEncontrado(request.PacienteId);
 
         var medidas = Medidas.Crear(request.Cintura, request.Cadera, request.Imc);
         // TryParse accepts numeric strings such as "99" that are not enum members: IsDefined closes that gap.
         if (!Enum.TryParse<NivelAdherencia>(request.Adherencia, ignoreCase: true, out var adherencia)
             || !Enum.IsDefined(adherencia))
-            throw new ArgumentException(
-                $"Adherencia '{request.Adherencia}' no válida. Valores permitidos: {string.Join(", ", Enum.GetNames<NivelAdherencia>())}.");
+            throw ErroresPaciente.AdherenciaInvalida(request.Adherencia, Enum.GetNames<NivelAdherencia>());
 
         paciente.RegistrarEvaluacion(request.Fecha, request.Peso, medidas, request.Observaciones, adherencia, request.PlanId);
 

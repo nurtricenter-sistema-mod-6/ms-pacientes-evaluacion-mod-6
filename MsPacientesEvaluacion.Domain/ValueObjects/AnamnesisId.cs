@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 namespace MsPacientesEvaluacion.Domain.ValueObjects;
 
 public readonly record struct AnamnesisId
@@ -7,7 +8,7 @@ public readonly record struct AnamnesisId
     public static AnamnesisId Crear() => new(Guid.NewGuid());
     public static AnamnesisId De(Guid valor)
     {
-        if (valor == Guid.Empty) throw new ArgumentException("AnamnesisId no puede ser un Guid vacío.", nameof(valor));
+        if (valor == Guid.Empty) throw ErroresPaciente.IdInvalido("la anamnesis");
         return new(valor);
     }
 }

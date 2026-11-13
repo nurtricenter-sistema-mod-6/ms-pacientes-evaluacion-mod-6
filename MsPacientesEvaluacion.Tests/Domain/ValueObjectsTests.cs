@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 using MsPacientesEvaluacion.Domain.ValueObjects;
 
 namespace MsPacientesEvaluacion.Tests.Domain;
@@ -8,7 +9,8 @@ public class PacienteIdTests
     public void De_GuidVacio_LanzaArgumentException()
     {
         // Arrange & Act & Assert
-        Assert.Throws<ArgumentException>(() => PacienteId.De(Guid.Empty));
+        var ex = Assert.Throws<DomainException>(() => PacienteId.De(Guid.Empty));
+        Assert.Equal("ID_INVALIDO", ex.Codigo);
     }
 
     [Fact]
@@ -64,7 +66,8 @@ public class AnamnesisIdTests
     public void De_GuidVacio_LanzaArgumentException()
     {
         // Arrange & Act & Assert
-        Assert.Throws<ArgumentException>(() => AnamnesisId.De(Guid.Empty));
+        var ex = Assert.Throws<DomainException>(() => AnamnesisId.De(Guid.Empty));
+        Assert.Equal("ID_INVALIDO", ex.Codigo);
     }
 
     [Fact]
@@ -110,7 +113,8 @@ public class ConsultaIdTests
     public void De_GuidVacio_LanzaArgumentException()
     {
         // Arrange & Act & Assert
-        Assert.Throws<ArgumentException>(() => ConsultaId.De(Guid.Empty));
+        var ex = Assert.Throws<DomainException>(() => ConsultaId.De(Guid.Empty));
+        Assert.Equal("ID_INVALIDO", ex.Codigo);
     }
 
     [Fact]
@@ -156,7 +160,8 @@ public class EvaluacionIdTests
     public void De_GuidVacio_LanzaArgumentException()
     {
         // Arrange & Act & Assert
-        Assert.Throws<ArgumentException>(() => EvaluacionId.De(Guid.Empty));
+        var ex = Assert.Throws<DomainException>(() => EvaluacionId.De(Guid.Empty));
+        Assert.Equal("ID_INVALIDO", ex.Codigo);
     }
 
     [Fact]

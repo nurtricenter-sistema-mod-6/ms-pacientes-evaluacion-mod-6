@@ -17,7 +17,7 @@ namespace MsPacientesEvaluacion.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.33")
+                .HasAnnotation("ProductVersion", "8.0.34")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -36,6 +36,16 @@ namespace MsPacientesEvaluacion.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset")
+                        .HasDefaultValueSql("SWITCHOFFSET(SYSDATETIMEOFFSET(), '-04:00')");
+
+                    b.Property<DateTimeOffset>("FechaModificacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset")
+                        .HasDefaultValueSql("SWITCHOFFSET(SYSDATETIMEOFFSET(), '-04:00')");
 
                     b.Property<DateOnly>("FechaNacimiento")
                         .HasColumnType("date");
@@ -129,6 +139,14 @@ namespace MsPacientesEvaluacion.Infrastructure.Migrations
                                 .HasColumnType("date")
                                 .HasColumnName("ConsultaInicial_Fecha");
 
+                            b1.Property<DateTimeOffset>("FechaCreacion")
+                                .HasColumnType("datetimeoffset")
+                                .HasColumnName("ConsultaInicial_FechaCreacion");
+
+                            b1.Property<DateTimeOffset>("FechaModificacion")
+                                .HasColumnType("datetimeoffset")
+                                .HasColumnName("ConsultaInicial_FechaModificacion");
+
                             b1.Property<Guid>("Id")
                                 .HasColumnType("uniqueidentifier")
                                 .HasColumnName("ConsultaInicial_Id");
@@ -196,6 +214,16 @@ namespace MsPacientesEvaluacion.Infrastructure.Migrations
 
                             b1.Property<DateOnly>("Fecha")
                                 .HasColumnType("date");
+
+                            b1.Property<DateTimeOffset>("FechaCreacion")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("datetimeoffset")
+                                .HasDefaultValueSql("SWITCHOFFSET(SYSDATETIMEOFFSET(), '-04:00')");
+
+                            b1.Property<DateTimeOffset>("FechaModificacion")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("datetimeoffset")
+                                .HasDefaultValueSql("SWITCHOFFSET(SYSDATETIMEOFFSET(), '-04:00')");
 
                             b1.Property<string>("Observaciones")
                                 .IsRequired()

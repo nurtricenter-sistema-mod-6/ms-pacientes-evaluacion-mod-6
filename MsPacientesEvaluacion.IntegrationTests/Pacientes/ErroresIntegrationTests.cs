@@ -1,0 +1,244 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using MsPacientesEvaluacion.IntegrationTests.Infrastructure;
+using Xunit;
+
+namespace MsPacientesEvaluacion.IntegrationTests.Pacientes;
+
+// S19 (D2): ninguna entrada realista del cliente produce un 500 y todo error responde
+// {codigo, mensaje}: 400 validación, 409 conflicto de estado o de datos, 404 inexistente.
+[Collection(ApiCollection.Nombre)]
+public class ErroresIntegrationTests
+{
+    private readonly HttpClient _admin;
+
+    public ErroresIntegrationTests(PacientesApiFactory factory)
+    {
+        _admin = factory.ClienteCon("admin");
+    }
+
+    private static StringContent Json(string cuerpo) => new(cuerpo, Encoding.UTF8, "application/json");
+
+    [Fact]
+    public async Task ObtenerPorId_ConGuidMalformado_Retorna400SolicitudInvalida()
+    {
+        // Act
+        var response = await _admin.GetAsync("/api/pacientes/no-es-un-guid");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("SOLICITUD_INVALIDA", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task ObtenerPorId_ConGuidVacio_Retorna400IdInvalido()
+    {
+        // Act
+        var response = await _admin.GetAsync($"/api/pacientes/{Guid.Empty}");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("ID_INVALIDO", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task ObtenerPorId_PacienteInexistente_Retorna404PacienteNoEncontrado()
+    {
+        // Act
+        var response = await _admin.GetAsync($"/api/pacientes/{Guid.NewGuid()}");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("PACIENTE_NO_ENCONTRADO", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task RegistrarPaciente_ConJsonMalformado_Retorna400SolicitudInvalida()
+    {
+        // Act
+        var response = await _admin.PostAsync("/api/pacientes", Json("{ \"nombre\": \"Ana\", "));
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("SOLICITUD_INVALIDA", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task RegistrarPaciente_SinCamposObligatorios_Retorna400SolicitudInvalida()
+    {
+        // Act
+        var response = await _admin.PostAsync("/api/pacientes", Json("{ \"nombre\": \"Ana\" }"));
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("SOLICITUD_INVALIDA", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task RegistrarPaciente_ConCuerpoVacio_Retorna400SolicitudInvalida()
+    {
+        // Act
+        var response = await _admin.PostAsync("/api/pacientes", Json(""));
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("SOLICITUD_INVALIDA", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task RegistrarPaciente_ConNombreEnBlanco_Retorna400NombreRequerido()
+    {
+        // Act
+        var response = await _admin.PostAsJsonAsync("/api/pacientes", ApiHelpers.NuevoPaciente(nombre: "   "));
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("NOMBRE_REQUERIDO", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task RegistrarPaciente_ConNombreMasLargoQueLaColumna_Retorna400DatoFueraDeRango()
+    {
+        // Act
+        var response = await _admin.PostAsJsonAsync("/api/pacientes", ApiHelpers.NuevoPaciente(nombre: new string('a', 150)));
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("DATO_FUERA_DE_RANGO", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task RegistrarPaciente_ConTipoDeContenidoNoSoportado_Retorna415ConCodigo()
+    {
+        // Act
+        var response = await _admin.PostAsync("/api/pacientes", new StringContent("nombre=Ana", Encoding.UTF8, "text/plain"));
+
+        // Assert
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+        Assert.Equal("SOLICITUD_INVALIDA", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task Pacientes_ConMetodoNoPermitido_Retorna405MetodoNoPermitido()
+    {
+        // Act
+        var response = await _admin.DeleteAsync("/api/pacientes");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+        Assert.Equal("METODO_NO_PERMITIDO", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task RegistrarConsultaInicial_PacienteInexistente_Retorna404PacienteNoEncontrado()
+    {
+        // Act
+        var response = await _admin.PostAsJsonAsync($"/api/pacientes/{Guid.NewGuid()}/consulta-inicial", ApiHelpers.ConsultaInicial());
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("PACIENTE_NO_ENCONTRADO", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task RegistrarConsultaInicial_ConPesoFueraDeLaPrecision_Retorna400DatoFueraDeRango()
+    {
+        // Arrange
+        var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
+
+        // Act
+        var response = await _admin.PostAsJsonAsync(
+            $"/api/pacientes/{pacienteId}/consulta-inicial", ApiHelpers.ConsultaInicial(peso: 99_999_999m));
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("DATO_FUERA_DE_RANGO", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task RegistrarConsultaInicial_ConPesoCero_Retorna400PesoInvalido()
+    {
+        // Arrange
+        var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
+
+        // Act
+        var response = await _admin.PostAsJsonAsync(
+            $"/api/pacientes/{pacienteId}/consulta-inicial", ApiHelpers.ConsultaInicial(peso: 0m));
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("PESO_INVALIDO", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task RegistrarConsultaInicial_DosVeces_Retorna409ConsultaInicialYaRegistrada()
+    {
+        // Arrange
+        var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
+        await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", ApiHelpers.ConsultaInicial());
+
+        // Act
+        var response = await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", ApiHelpers.ConsultaInicial());
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("CONSULTA_INICIAL_YA_REGISTRADA", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task RegistrarEvaluacion_ConAdherenciaInexistente_Retorna400AdherenciaInvalida()
+    {
+        // Arrange
+        var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
+
+        // Act
+        var response = await _admin.PostAsJsonAsync(
+            $"/api/pacientes/{pacienteId}/evaluaciones", ApiHelpers.Evaluacion("2026-11-05", 79m, adherencia: "99"));
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("ADHERENCIA_INVALIDA", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task DesactivarPaciente_DosVeces_Retorna409PacienteYaInactivo()
+    {
+        // Arrange
+        var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
+        await _admin.PostAsync($"/api/pacientes/{pacienteId}/desactivar", null);
+
+        // Act
+        var response = await _admin.PostAsync($"/api/pacientes/{pacienteId}/desactivar", null);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("PACIENTE_YA_INACTIVO", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task AsignarNutricionista_ConGuidVacio_Retorna400NutricionistaRequerido()
+    {
+        // Arrange
+        var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
+
+        // Act
+        var response = await _admin.PostAsJsonAsync(
+            $"/api/pacientes/{pacienteId}/asignar-nutricionista", new { nutricionistaId = Guid.Empty });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("NUTRICIONISTA_REQUERIDO", await ApiHelpers.LeerCodigoAsync(response));
+    }
+
+    [Fact]
+    public async Task EventosRecibidos_ConCantidadNegativa_Retorna400CantidadInvalida()
+    {
+        // Act
+        var response = await _admin.GetAsync("/api/integracion/eventos-recibidos?cantidad=-5");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("CANTIDAD_INVALIDA", await ApiHelpers.LeerCodigoAsync(response));
+    }
+}

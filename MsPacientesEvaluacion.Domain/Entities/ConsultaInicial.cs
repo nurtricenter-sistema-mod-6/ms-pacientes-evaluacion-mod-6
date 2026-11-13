@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 using MsPacientesEvaluacion.Domain.ValueObjects;
 
 namespace MsPacientesEvaluacion.Domain.Entities;
@@ -23,9 +24,9 @@ public class ConsultaInicial
 
     public static ConsultaInicial Registrar(DateOnly fecha, decimal peso, decimal altura, Anamnesis anamnesis)
     {
-        if (peso <= 0) throw new ArgumentException("El peso debe ser mayor a cero.", nameof(peso));
-        if (altura <= 0) throw new ArgumentException("La altura debe ser mayor a cero.", nameof(altura));
-        ArgumentNullException.ThrowIfNull(anamnesis);
+        if (peso <= 0) throw ErroresPaciente.PesoInvalido();
+        if (altura <= 0) throw ErroresPaciente.AlturaInvalida();
+        if (anamnesis is null) throw ErroresPaciente.AnamnesisRequerida();
 
         return new(ConsultaId.Crear(), fecha, peso, altura, anamnesis);
     }

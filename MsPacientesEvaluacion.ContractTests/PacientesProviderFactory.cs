@@ -3,21 +3,26 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Data.Sqlite;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using MsPacientesEvaluacion.Infrastructure.Persistence;
+using Testcontainers.MsSql;
+using Xunit;
 
 namespace MsPacientesEvaluacion.ContractTests;
 
-public class PacientesProviderFactory : WebApplicationFactory<Program>
+// SQL Server real (Testcontainers) con las migraciones reales, igual que los tests de integración.
+public class PacientesProviderFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly string _dbPath =
-        Path.Combine(Path.GetTempPath(), $"nurtricenter_pact_{Guid.NewGuid():N}.db");
+    private readonly MsSqlContainer _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
 
-    // Pooling=False evita que SQLite mantenga el handle abierto al hacer Dispose
-    private string ConnectionString => $"Data Source={_dbPath};Pooling=False";
+    private string ConnectionString => new SqlConnectionStringBuilder(_sql.GetConnectionString())
+    {
+        InitialCatalog = "NurTricenterPacientesPact",
+    }.ConnectionString;
 
     // Host real con Kestrel — usado para todo acceso a Services y ServerUri
     // No usamos this.Services ni this.Server (heredados de WebApplicationFactory)
@@ -46,12 +51,8 @@ public class PacientesProviderFactory : WebApplicationFactory<Program>
     {
         builder.ConfigureTestServices(services =>
         {
-            var descriptor = services.SingleOrDefault(d =>
-                d.ServiceType == typeof(DbContextOptions<PacientesDbContext>));
-            if (descriptor != null) services.Remove(descriptor);
-
-            services.AddDbContext<PacientesDbContext>(options =>
-                options.UseSqlite(ConnectionString));
+            services.RemoveAll<DbContextOptions<PacientesDbContext>>();
+            services.AddDbContext<PacientesDbContext>(options => options.UseSqlServer(ConnectionString));
 
             services.AddControllers()
                 .AddApplicationPart(typeof(ProviderStateController).Assembly);
@@ -62,15 +63,14 @@ public class PacientesProviderFactory : WebApplicationFactory<Program>
         });
 
         builder.UseEnvironment("Test");
+        builder.UseSetting("RabbitMq:Habilitado", "false");
+        builder.UseSetting("ServiceDiscovery:ServiceId", "");
     }
 
-    public void InitializeDatabase()
-    {
-        EnsureHostStarted();
-        using var scope = _realHost!.Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<PacientesDbContext>();
-        context.Database.EnsureCreated();
-    }
+    public Task InitializeAsync() => _sql.StartAsync();
+
+    // Arranca el host real: Program.cs aplica las migraciones de SQL Server al arrancar.
+    public void InitializeDatabase() => EnsureHostStarted();
 
     // Dispara la construcción lazy del host accediendo a this.Server.
     // El InvalidCastException (KestrelServerImpl → TestServer) es esperado y se descarta:
@@ -82,12 +82,9 @@ public class PacientesProviderFactory : WebApplicationFactory<Program>
         try { _ = Server; } catch (InvalidCastException) { }
     }
 
-    protected override void Dispose(bool disposing)
+    async Task IAsyncLifetime.DisposeAsync()
     {
-        base.Dispose(disposing);
-
-        SqliteConnection.ClearAllPools();
-
-        if (File.Exists(_dbPath)) File.Delete(_dbPath);
+        _realHost?.Dispose();
+        await _sql.DisposeAsync();
     }
 }

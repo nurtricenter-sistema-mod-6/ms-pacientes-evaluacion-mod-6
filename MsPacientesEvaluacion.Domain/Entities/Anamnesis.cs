@@ -1,3 +1,4 @@
+using MsPacientesEvaluacion.Domain.Errores;
 using MsPacientesEvaluacion.Domain.ValueObjects;
 
 namespace MsPacientesEvaluacion.Domain.Entities;
@@ -27,9 +28,9 @@ public class Anamnesis
     public static Anamnesis Registrar(string habitosAlimenticios, string antecedentesClinicos, string necesidadesEspecificas)
     {
         if (string.IsNullOrWhiteSpace(habitosAlimenticios))
-            throw new ArgumentException("Los hábitos alimenticios no pueden estar vacíos.", nameof(habitosAlimenticios));
+            throw ErroresPaciente.HabitosRequeridos();
         if (string.IsNullOrWhiteSpace(antecedentesClinicos))
-            throw new ArgumentException("Los antecedentes clínicos no pueden estar vacíos.", nameof(antecedentesClinicos));
+            throw ErroresPaciente.AntecedentesRequeridos();
 
         return new(AnamnesisId.Crear(), habitosAlimenticios, antecedentesClinicos, necesidadesEspecificas ?? string.Empty);
     }

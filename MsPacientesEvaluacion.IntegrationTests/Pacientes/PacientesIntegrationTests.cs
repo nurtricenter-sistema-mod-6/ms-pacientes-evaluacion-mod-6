@@ -11,7 +11,8 @@ using Xunit;
 
 namespace MsPacientesEvaluacion.IntegrationTests.Pacientes;
 
-public class PacientesIntegrationTests : IClassFixture<PacientesApiFactory>, IAsyncLifetime
+[Collection(ApiCollection.Nombre)]
+public class PacientesIntegrationTests : IAsyncLifetime
 {
     private readonly HttpClient _client;
     private readonly PacientesApiFactory _factory;
@@ -25,7 +26,6 @@ public class PacientesIntegrationTests : IClassFixture<PacientesApiFactory>, IAs
 
     public async Task InitializeAsync()
     {
-        await _factory.ResetDatabaseAsync();
         await AutenticarClienteAsync();
     }
 
@@ -118,7 +118,7 @@ public class PacientesIntegrationTests : IClassFixture<PacientesApiFactory>, IAs
 
         var requestConsulta = new
         {
-            fecha = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd"),
+            fecha = "2026-11-10",
             peso = 75.5m,
             altura = 1.78m,
             habitosAlimenticios = "Dieta mediterránea, 3 comidas al día",
@@ -155,7 +155,7 @@ public class PacientesIntegrationTests : IClassFixture<PacientesApiFactory>, IAs
 
         var requestConsulta = new
         {
-            fecha = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd"),
+            fecha = "2026-11-10",
             peso = 70.0m,
             altura = 1.70m,
             habitosAlimenticios = "Normal",
@@ -166,7 +166,7 @@ public class PacientesIntegrationTests : IClassFixture<PacientesApiFactory>, IAs
         // Act
         var response = await _client.PostAsJsonAsync($"/api/pacientes/{idInexistente}/consulta-inicial", requestConsulta);
 
-        // Assert — el handler lanza KeyNotFoundException; el middleware lo mapea a 404
+        // Assert — el handler lanza PACIENTE_NO_ENCONTRADO; el middleware lo mapea a 404
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
@@ -174,14 +174,14 @@ public class PacientesIntegrationTests : IClassFixture<PacientesApiFactory>, IAs
     // Test 4 — Flujo incorrecto: consulta inicial duplicada (regla de dominio)
     // -----------------------------------------------------------------------
     [Fact]
-    public async Task RegistrarConsultaInicial_DosVeces_Retorna400()
+    public async Task RegistrarConsultaInicial_DosVeces_Retorna409()
     {
         // Arrange: crear paciente y registrar primera consulta
         var pacienteId = await CrearPacienteAsync("Elena", "Vargas");
 
         var requestConsulta = new
         {
-            fecha = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd"),
+            fecha = "2026-11-10",
             peso = 62.0m,
             altura = 1.65m,
             habitosAlimenticios = "Vegetariana",
@@ -196,13 +196,11 @@ public class PacientesIntegrationTests : IClassFixture<PacientesApiFactory>, IAs
         // Act — segunda consulta al mismo paciente
         var segundaRespuesta = await _client.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", requestConsulta);
 
-        // Assert — el dominio lanza InvalidOperationException (regla de negocio);
-        // el middleware lo mapea a 400
-        Assert.Equal(HttpStatusCode.BadRequest, segundaRespuesta.StatusCode);
+        // Assert — conflicto de estado: S19 lo responde 409 (antes 400)
+        Assert.Equal(HttpStatusCode.Conflict, segundaRespuesta.StatusCode);
     }
 }
 
 // DTO para deserializar la respuesta de creación
 file record CreatedIdDto(Guid Id);
 
-// DTO para deserializar la respuesta de /api/auth/login
