@@ -17,13 +17,10 @@ docker run -p 5144:8080 ms-pacientes-evaluacion
 
 Requiere variables de entorno para conectarse a SQL Server, RabbitMQ y Consul — ver `appsettings.json` para los nombres de configuración esperados (`ConnectionStrings:PacientesConnection`, `RabbitMq:*`, `ServiceDiscovery:*`, `Jwt:*`).
 
-## Usuarios de prueba (login en `POST /api/auth/login`)
+## Usuarios de prueba
 
-| Usuario | Password | Rol |
-|---|---|---|
-| admin | Admin123! | Administrador |
-| nutricionista | Nutri123! | Nutricionista |
-| operador | Operador123! | Operador |
+El servicio no emite tokens. El login es `POST /auth/login` del API Gateway (`ms-api-gateway`, puerto 5000),
+con los usuarios demo `admin`, `nutricionista`, `paciente`, `cocina` y `repartidor` (ver el README del gateway).
 
 ## Endpoints y roles (S7, S4)
 
