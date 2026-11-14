@@ -33,7 +33,7 @@ public class PacientesController : ControllerBase
     public async Task<IActionResult> RegistrarPaciente([FromBody] RegistrarPacienteCommand command)
     {
         var id = await _mediator.Send(command);
-        return CreatedAtAction(nameof(ObtenerPorId), new { id }, new { id });
+        return await PacienteComoSuGet(id);
     }
 
     [HttpGet]
@@ -80,7 +80,7 @@ public class PacientesController : ControllerBase
             request.NecesidadesEspecificas);
 
         await _mediator.Send(command);
-        return NoContent();
+        return await PacienteComoSuGet(id);
     }
 
     [HttpPost("{id}/evaluaciones")]
@@ -99,7 +99,7 @@ public class PacientesController : ControllerBase
             request.PlanId);
 
         await _mediator.Send(command);
-        return NoContent();
+        return await PacienteComoSuGet(id);
     }
 
     [HttpPost("{id}/asignar-nutricionista")]
@@ -107,7 +107,7 @@ public class PacientesController : ControllerBase
     public async Task<IActionResult> AsignarNutricionista(Guid id, [FromBody] AsignarNutricionistaRequest request)
     {
         await _mediator.Send(new AsignarNutricionistaCommand(id, request.NutricionistaId));
-        return NoContent();
+        return await PacienteComoSuGet(id);
     }
 
     [HttpPost("{id}/desactivar")]
@@ -115,8 +115,12 @@ public class PacientesController : ControllerBase
     public async Task<IActionResult> DesactivarPaciente(Guid id)
     {
         await _mediator.Send(new DesactivarPacienteCommand(id));
-        return NoContent();
+        return await PacienteComoSuGet(id);
     }
+
+    // A5 (S27): una creación o un comando responden 200 con el paciente como lo devuelve su GET.
+    private async Task<IActionResult> PacienteComoSuGet(Guid id) =>
+        Ok(await _mediator.Send(new ObtenerPacientePorIdQuery(id)));
 
     // S27: un recurso ajeno es el mismo caso que un rol insuficiente (mismo código y mensaje).
     private static ObjectResult RecursoAjeno() => RespuestasDeError.ComoResultado(ErroresGenericos.AccesoDenegado);

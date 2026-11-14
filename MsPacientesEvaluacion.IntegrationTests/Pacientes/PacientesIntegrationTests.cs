@@ -68,7 +68,7 @@ public class PacientesIntegrationTests : IAsyncLifetime
     // Test 1 — Flujo correcto: registrar paciente
     // -----------------------------------------------------------------------
     [Fact]
-    public async Task RegistrarPaciente_ConDatosCompletos_Retorna201ConId()
+    public async Task RegistrarPaciente_ConDatosCompletos_Retorna200ConId()
     {
         // Arrange
         var nutricionistaId = Guid.NewGuid();
@@ -87,7 +87,7 @@ public class PacientesIntegrationTests : IAsyncLifetime
         var response = await _client.PostAsJsonAsync("/api/pacientes", request);
 
         // Assert — HTTP
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         // Assert — Body
         var body = await response.Content.ReadFromJsonAsync<CreatedIdDto>(JsonOptions);
@@ -111,7 +111,7 @@ public class PacientesIntegrationTests : IAsyncLifetime
     // Test 2 — Flujo correcto encadenado: registrar consulta inicial
     // -----------------------------------------------------------------------
     [Fact]
-    public async Task RegistrarConsultaInicial_PacienteExistente_Retorna204YCambiaEstado()
+    public async Task RegistrarConsultaInicial_PacienteExistente_Retorna200YCambiaEstado()
     {
         // Arrange: primero crear el paciente
         var pacienteId = await CrearPacienteAsync("Pedro", "Soto");
@@ -130,7 +130,7 @@ public class PacientesIntegrationTests : IAsyncLifetime
         var response = await _client.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", requestConsulta);
 
         // Assert — HTTP
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         // Assert — Persistencia (ToList en memoria para evitar limitación de traducción de SQLite con Value Objects)
         using var scope = _factory.Services.CreateScope();
@@ -191,7 +191,7 @@ public class PacientesIntegrationTests : IAsyncLifetime
 
         // Primera consulta — debe ser exitosa
         var primeraRespuesta = await _client.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", requestConsulta);
-        Assert.Equal(HttpStatusCode.NoContent, primeraRespuesta.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, primeraRespuesta.StatusCode);
 
         // Act — segunda consulta al mismo paciente
         var segundaRespuesta = await _client.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", requestConsulta);

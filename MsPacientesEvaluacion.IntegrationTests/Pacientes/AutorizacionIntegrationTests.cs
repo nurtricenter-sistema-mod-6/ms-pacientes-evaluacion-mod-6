@@ -81,13 +81,13 @@ public class AutorizacionIntegrationTests
     }
 
     [Fact]
-    public async Task RegistrarPaciente_ConRolNutricionista_Retorna201()
+    public async Task RegistrarPaciente_ConRolNutricionista_Retorna200()
     {
         // Act
         var response = await _factory.ClienteCon("nutricionista").PostAsJsonAsync("/api/pacientes", ApiHelpers.NuevoPaciente());
 
         // Assert
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public class AutorizacionIntegrationTests
     }
 
     [Fact]
-    public async Task RegistrarConsultaInicial_ConRolNutricionista_Retorna204()
+    public async Task RegistrarConsultaInicial_ConRolNutricionista_Retorna200()
     {
         // Arrange
         var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
@@ -112,7 +112,7 @@ public class AutorizacionIntegrationTests
             .PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", ApiHelpers.ConsultaInicial());
 
         // Assert
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public class AutorizacionIntegrationTests
     }
 
     [Fact]
-    public async Task RegistrarEvaluacion_ConRolNutricionista_Retorna204()
+    public async Task RegistrarEvaluacion_ConRolNutricionista_Retorna200()
     {
         // Arrange
         var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
@@ -141,7 +141,7 @@ public class AutorizacionIntegrationTests
             .PostAsJsonAsync($"/api/pacientes/{pacienteId}/evaluaciones", ApiHelpers.Evaluacion("2026-11-05", 79m));
 
         // Assert
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public class AutorizacionIntegrationTests
     }
 
     [Fact]
-    public async Task AsignarNutricionista_ConRolAdmin_Retorna204()
+    public async Task AsignarNutricionista_ConRolAdmin_Retorna200()
     {
         // Arrange
         var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
@@ -169,7 +169,7 @@ public class AutorizacionIntegrationTests
             $"/api/pacientes/{pacienteId}/asignar-nutricionista", new { nutricionistaId = Guid.NewGuid() });
 
         // Assert
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
