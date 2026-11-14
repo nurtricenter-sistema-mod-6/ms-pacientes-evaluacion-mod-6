@@ -111,8 +111,8 @@ builder.Services.RegisterServiceToServiceDiscovery(builder.Configuration);
 
 // S8 (H2): /health comprueba la base (SELECT a través del DbContext) y el broker.
 builder.Services.AddHealthChecks()
-    .AddDbContextCheck<PacientesDbContext>("base-de-datos")
-    .AddCheck<RabbitMqHealthCheck>("rabbitmq", timeout: TimeSpan.FromSeconds(3));
+    .AddDbContextCheck<PacientesDbContext>(RespuestaSalud.BaseDeDatos)
+    .AddCheck<RabbitMqHealthCheck>(RespuestaSalud.Broker, timeout: TimeSpan.FromSeconds(3));
 
 builder.Services.AddSwaggerGen(options =>
 {
