@@ -21,6 +21,9 @@ Cuando un nuevo paciente ingresa al sistema, este microservicio registra su info
 | `POST` | `/api/pacientes/{id}/asignar-nutricionista` | Reasigna el nutricionista responsable del paciente |
 | `POST` | `/api/pacientes/{id}/desactivar` | Cambia el estado del paciente a `Inactivo` |
 
+Todo éxito responde **200** con JSON (A5, S27): las escrituras devuelven el paciente como lo devuelve
+`GET /api/pacientes/{id}`. Los errores y el `/health` siguen el estándar común (ver el `README.md` del servicio).
+
 ### Tecnologías y patrones
 
 - **Domain-Driven Design (DDD):** Aggregate Root (`Paciente`), Entities (`ConsultaInicial`, `Anamnesis`, `EvaluacionSeguimiento`), Value Objects (`PacienteId`, `DatosContacto`, `Medidas`), Domain Events (`PacienteRegistrado`)

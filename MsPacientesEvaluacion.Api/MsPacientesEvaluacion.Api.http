@@ -1,6 +1,69 @@
-@MsPacientesEvaluacion.Api_HostAddress = http://localhost:5143
+# ms-pacientes-evaluacion — llamadas directas al servicio (sin gateway).
+# El token se obtiene en POST http://localhost:5000/auth/login del API Gateway.
+@host = http://localhost:5144
+@token = <pegar el token del gateway>
 
-GET {{MsPacientesEvaluacion.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### Salud (anónimo): {estado, componentes[{nombre, estado}]}
+GET {{host}}/health
 
-###
+### Registrar paciente: 200 con el paciente como lo devuelve su GET
+# @name alta
+POST {{host}}/api/pacientes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Ana",
+  "apellido": "López",
+  "fechaNacimiento": "1990-05-15",
+  "email": "ana.lopez@mail.com",
+  "direccion": "Av. Las Flores 789",
+  "telefono": "70000000",
+  "nutricionistaId": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+}
+
+### Obtener paciente
+GET {{host}}/api/pacientes/{{alta.response.body.$.id}}
+Authorization: Bearer {{token}}
+
+### Consulta inicial (va antes de cualquier evaluación)
+POST {{host}}/api/pacientes/{{alta.response.body.$.id}}/consulta-inicial
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "fecha": "2026-11-02",
+  "peso": 80,
+  "altura": 1.75,
+  "habitosAlimenticios": "Tres comidas al día",
+  "antecedentesClinicos": "Ninguno",
+  "necesidadesEspecificas": "Sin gluten"
+}
+
+### Evaluación de seguimiento
+POST {{host}}/api/pacientes/{{alta.response.body.$.id}}/evaluaciones
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "fecha": "2026-11-10",
+  "peso": 79,
+  "cintura": 90,
+  "cadera": 100,
+  "imc": 26.1,
+  "observaciones": "Control",
+  "adherencia": "Alta",
+  "planId": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+}
+
+### Evolución de las mediciones
+GET {{host}}/api/pacientes/{{alta.response.body.$.id}}/evolucion
+Authorization: Bearer {{token}}
+
+### Id mal formado: 400 ID_INVALIDO
+GET {{host}}/api/pacientes/no-es-un-guid
+Authorization: Bearer {{token}}
+
+### Paciente inexistente: 400 PACIENTE_NO_ENCONTRADO
+GET {{host}}/api/pacientes/00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{token}}
