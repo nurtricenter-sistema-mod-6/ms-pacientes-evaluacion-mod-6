@@ -132,37 +132,22 @@ public sealed class ConsumidorEventosIntegracion : BackgroundService
         try
         {
             using var scope = _scopeFactory.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<PacientesDbContext>();
-            var reloj = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+            var procesador = scope.ServiceProvider.GetRequiredService<ProcesadorMensajeIntegracion>();
 
-            if (await context.EventosProcesados.AnyAsync(e => e.MessageId == messageId, stoppingToken))
+            switch (await procesador.ProcesarAsync(ea.RoutingKey, messageId, json, stoppingToken))
             {
-                _logger.LogInformation("[Inbox] Mensaje {MessageId} ({RoutingKey}) ya procesado; se ignora.", messageId, ea.RoutingKey);
-                channel.BasicAck(ea.DeliveryTag, multiple: false);
-                return;
+                case ResultadoProceso.Duplicado:
+                    _logger.LogInformation("[Inbox] Mensaje {MessageId} ({RoutingKey}) ya procesado; se ignora.", messageId, ea.RoutingKey);
+                    channel.BasicAck(ea.DeliveryTag, multiple: false);
+                    break;
+                case ResultadoProceso.SinManejador:
+                    _logger.LogError("[RabbitMQ] Sin manejador para '{RoutingKey}'; el mensaje va a la DLQ.", ea.RoutingKey);
+                    channel.BasicReject(ea.DeliveryTag, requeue: false);
+                    break;
+                default:
+                    channel.BasicAck(ea.DeliveryTag, multiple: false);
+                    break;
             }
-
-            var manejador = scope.ServiceProvider.GetServices<IManejadorEventoIntegracion>()
-                .FirstOrDefault(m => m.RoutingKey == ea.RoutingKey);
-            if (manejador is null)
-            {
-                _logger.LogError("[RabbitMQ] Sin manejador para '{RoutingKey}'; el mensaje va a la DLQ.", ea.RoutingKey);
-                channel.BasicReject(ea.DeliveryTag, requeue: false);
-                return;
-            }
-
-            await manejador.ManejarAsync(json, stoppingToken);
-
-            context.EventosProcesados.Add(new EventoProcesado
-            {
-                MessageId = messageId,
-                RoutingKey = ea.RoutingKey,
-                Payload = json,
-                RecibidoEn = reloj.GetUtcNow().UtcDateTime,
-            });
-            await context.SaveChangesAsync(stoppingToken);
-
-            channel.BasicAck(ea.DeliveryTag, multiple: false);
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException or FormatException)
         {

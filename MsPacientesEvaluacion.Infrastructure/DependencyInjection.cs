@@ -43,6 +43,7 @@ public static class DependencyInjection
 
         // Consumo: una cola por servicio, inbox idempotente (EventosProcesados) y DLQ.
         services.AddScoped<IReceivedIntegrationEventsStore, EfReceivedIntegrationEventsStore>();
+        services.AddScoped<ProcesadorMensajeIntegracion>();
         services.AddHostedService<ConsumidorEventosIntegracion>();
         AgregarBitacora(services, "orden.cancelada", "Orden de producción cancelada (ms-produccion-alimentos)");
         AgregarBitacora(services, "servicio.contratado", "Servicio contratado por el paciente (ms-contratos-facturacion)");
