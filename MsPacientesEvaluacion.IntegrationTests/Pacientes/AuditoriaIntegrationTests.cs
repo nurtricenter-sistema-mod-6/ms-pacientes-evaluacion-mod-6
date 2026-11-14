@@ -89,6 +89,7 @@ public class AuditoriaIntegrationTests
         // Arrange
         _factory.Reloj.SetUtcNow(Alta);
         var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
+        await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", ApiHelpers.ConsultaInicial()); // T29
         _factory.Reloj.SetUtcNow(Cambio);
 
         // Act

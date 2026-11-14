@@ -36,7 +36,13 @@ public static class ErroresPaciente
     public static DomainException PacienteYaInactivo() =>
         new("PACIENTE_YA_INACTIVO", "El paciente ya está inactivo.", TipoError.Conflicto);
 
-    // --- No encontrado (404) ---
+    public static DomainException PacienteInactivo() =>
+        new("PACIENTE_INACTIVO", "El paciente está inactivo y no admite esta operación.", TipoError.Conflicto);
+
+    public static DomainException ConsultaInicialRequerida() =>
+        new("CONSULTA_INICIAL_REQUERIDA", "El paciente necesita una consulta inicial antes de una evaluación.", TipoError.Conflicto);
+
+    // --- No encontrado (400, S27: el 404 es solo para un path inexistente) ---
     public static DomainException PacienteNoEncontrado(Guid pacienteId) =>
         new("PACIENTE_NO_ENCONTRADO", $"No existe el paciente '{pacienteId}'.", TipoError.NoEncontrado);
 

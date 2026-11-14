@@ -108,6 +108,7 @@ public class AutorizacionIntegrationTests
     {
         // Arrange
         var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
+        await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", ApiHelpers.ConsultaInicial()); // T29
 
         // Act
         var response = await _factory.ClienteCon("nutricionista")

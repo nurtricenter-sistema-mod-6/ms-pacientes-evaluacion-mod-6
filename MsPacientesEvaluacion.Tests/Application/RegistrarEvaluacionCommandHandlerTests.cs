@@ -12,7 +12,11 @@ public class RegistrarEvaluacionCommandHandlerTests
     private static Paciente CrearPaciente()
     {
         var contacto = DatosContacto.Crear("carlos@test.com", "Av. 5", "555-7777");
-        return Paciente.Registrar("Carlos", "Mendoza", DateOnly.FromDateTime(DateTime.Today.AddYears(-35)), contacto, Guid.NewGuid());
+        var paciente = Paciente.Registrar("Carlos", "Mendoza", new DateOnly(1990, 3, 15), contacto, Guid.NewGuid());
+        // T29: la evaluación de seguimiento exige la consulta inicial.
+        paciente.RegistrarConsultaInicial(new DateOnly(2026, 11, 2), 80m, 1.75m,
+            MsPacientesEvaluacion.Domain.Entities.Anamnesis.Registrar("Dieta variada", "Sin antecedentes", ""));
+        return paciente;
     }
 
     private static RegistrarEvaluacionCommand CrearCommand(Guid pacienteId) =>

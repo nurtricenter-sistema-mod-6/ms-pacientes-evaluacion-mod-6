@@ -1,4 +1,5 @@
 using MsPacientesEvaluacion.Domain.Aggregates;
+using MsPacientesEvaluacion.Domain.Entities;
 using MsPacientesEvaluacion.Domain.Enums;
 using MsPacientesEvaluacion.Domain.ValueObjects;
 
@@ -12,6 +13,8 @@ public class EvolucionMedicionesTests
     {
         var paciente = Paciente.Registrar("Ana", "López", new DateOnly(1990, 5, 15),
             DatosContacto.Crear("ana@ejemplo.com", "Calle 10", "3001234567"), Guid.NewGuid());
+        // T29: la consulta inicial va antes de cualquier evaluación de seguimiento.
+        paciente.RegistrarConsultaInicial(new DateOnly(2026, 11, 1), 82m, 1.75m, Anamnesis.Registrar("Dieta variada", "Sin antecedentes", ""));
         foreach (var (dia, peso) in evaluaciones)
             paciente.RegistrarEvaluacion(new DateOnly(2026, 11, dia), peso, Medidas.Crear(90m, 100m, 26m),
                 "Control", NivelAdherencia.Alta, Guid.NewGuid());

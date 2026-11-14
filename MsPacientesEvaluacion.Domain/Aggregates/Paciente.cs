@@ -60,6 +60,7 @@ public class Paciente
 
     public void RegistrarConsultaInicial(DateOnly fecha, decimal peso, decimal altura, Anamnesis anamnesis)
     {
+        ExigirActivo();
         if (ConsultaInicial is not null)
             throw ErroresPaciente.ConsultaInicialYaRegistrada();
 
@@ -70,12 +71,18 @@ public class Paciente
     public void RegistrarEvaluacion(DateOnly fecha, decimal peso, Medidas medidas,
         string observaciones, NivelAdherencia adherencia, Guid planId)
     {
+        ExigirActivo();
+        // T29 (caso de estudio): la evaluación de seguimiento parte de la consulta inicial.
+        if (ConsultaInicial is null)
+            throw ErroresPaciente.ConsultaInicialRequerida();
+
         var evaluacion = EvaluacionSeguimiento.Registrar(fecha, peso, medidas, observaciones, adherencia, planId);
         _evaluaciones.Add(evaluacion);
     }
 
     public void AsignarNutricionista(Guid nutricionistaId)
     {
+        ExigirActivo();
         if (nutricionistaId == Guid.Empty)
             throw ErroresPaciente.IdInvalido("nutricionistaId");
         NutricionistaId = nutricionistaId;
@@ -86,6 +93,13 @@ public class Paciente
         if (Estado == EstadoPaciente.Inactivo)
             throw ErroresPaciente.PacienteYaInactivo();
         Estado = EstadoPaciente.Inactivo;
+    }
+
+    // T29: un paciente inactivo no admite consultas, evaluaciones ni cambio de nutricionista.
+    private void ExigirActivo()
+    {
+        if (Estado == EstadoPaciente.Inactivo)
+            throw ErroresPaciente.PacienteInactivo();
     }
 
     /// <summary>

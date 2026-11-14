@@ -217,6 +217,38 @@ public class ErroresIntegrationTests
     }
 
     [Fact]
+    public async Task RegistrarEvaluacion_SinConsultaInicial_Retorna409ConsultaInicialRequerida()
+    {
+        // Arrange
+        var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
+
+        // Act
+        var response = await _admin.PostAsJsonAsync(
+            $"/api/pacientes/{pacienteId}/evaluaciones", ApiHelpers.Evaluacion("2026-11-05", 79m));
+
+        // Assert: T29, la consulta inicial va antes que la evaluación de seguimiento.
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(("CONSULTA_INICIAL_REQUERIDA", "El paciente necesita una consulta inicial antes de una evaluación."),
+            await ApiHelpers.LeerErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task RegistrarConsultaInicial_PacienteInactivo_Retorna409PacienteInactivo()
+    {
+        // Arrange
+        var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
+        await _admin.PostAsync($"/api/pacientes/{pacienteId}/desactivar", null);
+
+        // Act
+        var response = await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", ApiHelpers.ConsultaInicial());
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(("PACIENTE_INACTIVO", "El paciente está inactivo y no admite esta operación."),
+            await ApiHelpers.LeerErrorAsync(response));
+    }
+
+    [Fact]
     public async Task DesactivarPaciente_DosVeces_Retorna409PacienteYaInactivo()
     {
         // Arrange

@@ -141,17 +141,92 @@ public class PacienteTests
 
     // --- RegistrarEvaluacion ---
 
+    private static Paciente PacienteConConsultaInicial()
+    {
+        var paciente = Paciente.Registrar("Ana", "López", new DateOnly(1990, 5, 15), ContactoValido(), Guid.NewGuid());
+        paciente.RegistrarConsultaInicial(new DateOnly(2026, 11, 2), 66m, 1.65m, Anamnesis.Registrar("Dieta variada", "Sin antecedentes", ""));
+        return paciente;
+    }
+
+    private static void RegistrarEvaluacionDePrueba(Paciente paciente) =>
+        paciente.RegistrarEvaluacion(new DateOnly(2026, 11, 10), 65m, Medidas.Crear(80m, 95m, 23.9m), "Progreso normal", NivelAdherencia.Alta, Guid.NewGuid());
+
     [Fact]
-    public void RegistrarEvaluacion_CuandoActivo_AgregaEvaluacion()
+    public void RegistrarEvaluacion_ConConsultaInicial_AgregaEvaluacion()
     {
         // Arrange
-        var paciente = Paciente.Registrar("Ana", "López", new DateOnly(1990, 5, 15), ContactoValido(), Guid.NewGuid());
-        var medidas = Medidas.Crear(80m, 95m, 23.9m);
+        var paciente = PacienteConConsultaInicial();
 
         // Act
-        paciente.RegistrarEvaluacion(DateOnly.FromDateTime(DateTime.Today), 65m, medidas, "Progreso normal", NivelAdherencia.Alta, Guid.NewGuid());
+        RegistrarEvaluacionDePrueba(paciente);
 
         // Assert
         Assert.Single(paciente.Evaluaciones);
+    }
+
+    [Fact]
+    public void RegistrarEvaluacion_SinConsultaInicial_LanzaConsultaInicialRequerida()
+    {
+        // Arrange
+        var paciente = Paciente.Registrar("Ana", "López", new DateOnly(1990, 5, 15), ContactoValido(), Guid.NewGuid());
+
+        // Act
+        var ex = Assert.Throws<DomainException>(() => RegistrarEvaluacionDePrueba(paciente));
+
+        // Assert: T29, el caso de estudio pone la consulta inicial antes de la evaluación de seguimiento.
+        Assert.Equal("CONSULTA_INICIAL_REQUERIDA", ex.Codigo);
+        Assert.Equal(TipoError.Conflicto, ex.Tipo);
+        Assert.Empty(paciente.Evaluaciones);
+    }
+
+    [Fact]
+    public void RegistrarEvaluacion_PacienteInactivo_LanzaPacienteInactivo()
+    {
+        // Arrange
+        var paciente = PacienteConConsultaInicial();
+        paciente.Desactivar();
+
+        // Act
+        var ex = Assert.Throws<DomainException>(() => RegistrarEvaluacionDePrueba(paciente));
+
+        // Assert
+        Assert.Equal("PACIENTE_INACTIVO", ex.Codigo);
+        Assert.Equal(TipoError.Conflicto, ex.Tipo);
+        Assert.Empty(paciente.Evaluaciones);
+    }
+
+    [Fact]
+    public void RegistrarConsultaInicial_PacienteInactivo_LanzaPacienteInactivo()
+    {
+        // Arrange
+        var paciente = Paciente.Registrar("Ana", "López", new DateOnly(1990, 5, 15), ContactoValido(), Guid.NewGuid());
+        paciente.Desactivar();
+
+        // Act
+        var ex = Assert.Throws<DomainException>(() => paciente.RegistrarConsultaInicial(
+            new DateOnly(2026, 11, 2), 66m, 1.65m, Anamnesis.Registrar("Dieta variada", "Sin antecedentes", "")));
+
+        // Assert
+        Assert.Equal("PACIENTE_INACTIVO", ex.Codigo);
+        Assert.Equal(TipoError.Conflicto, ex.Tipo);
+        Assert.Null(paciente.ConsultaInicial);
+        Assert.Equal(EstadoPaciente.Inactivo, paciente.Estado);
+    }
+
+    [Fact]
+    public void AsignarNutricionista_PacienteInactivo_LanzaPacienteInactivo()
+    {
+        // Arrange
+        var paciente = Paciente.Registrar("Ana", "López", new DateOnly(1990, 5, 15), ContactoValido(), Guid.NewGuid());
+        var nutricionistaOriginal = paciente.NutricionistaId;
+        paciente.Desactivar();
+
+        // Act
+        var ex = Assert.Throws<DomainException>(() => paciente.AsignarNutricionista(Guid.NewGuid()));
+
+        // Assert
+        Assert.Equal("PACIENTE_INACTIVO", ex.Codigo);
+        Assert.Equal(TipoError.Conflicto, ex.Tipo);
+        Assert.Equal(nutricionistaOriginal, paciente.NutricionistaId);
     }
 }
