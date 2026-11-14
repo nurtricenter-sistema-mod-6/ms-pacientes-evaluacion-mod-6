@@ -76,6 +76,18 @@ builder.Services
         // S19: 401 y 403 también responden {codigo, mensaje}.
         options.Events = new JwtBearerEvents
         {
+            // S8 (REGLAS-MINIMAS, L50 #17): un token con más de un rol no tiene ninguno,
+            // así todo endpoint con roles responde 403, igual que el gateway.
+            OnTokenValidated = context =>
+            {
+                if (context.Principal?.Identity is System.Security.Claims.ClaimsIdentity identidad)
+                {
+                    var roles = identidad.FindAll("rol").ToList();
+                    if (roles.Count > 1)
+                        roles.ForEach(identidad.RemoveClaim);
+                }
+                return Task.CompletedTask;
+            },
             OnChallenge = async context =>
             {
                 context.HandleResponse();

@@ -12,13 +12,17 @@ namespace MsPacientesEvaluacion.IntegrationTests.Infrastructure;
 /// </summary>
 public static class TokenDePrueba
 {
-    public static string Generar(string rol, string? pacienteId = null)
+    public static string Generar(string rol, string? pacienteId = null) => Generar(new[] { rol }, pacienteId);
+
+    /// <summary>Con más de un rol el claim viaja como lista JSON (<c>"rol": ["paciente", "admin"]</c>).</summary>
+    public static string Generar(string[] roles, string? pacienteId = null)
     {
         var credenciales = new SigningCredentials(
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes("nurtricenter-secreto-compartido-2026")),
             SecurityAlgorithms.HmacSha256);
 
-        var claims = new List<Claim> { new(JwtRegisteredClaimNames.Sub, "tests"), new("rol", rol) };
+        var claims = new List<Claim> { new(JwtRegisteredClaimNames.Sub, "tests") };
+        claims.AddRange(roles.Select(rol => new Claim("rol", rol)));
         if (pacienteId is not null)
             claims.Add(new Claim("paciente_id", pacienteId));
 

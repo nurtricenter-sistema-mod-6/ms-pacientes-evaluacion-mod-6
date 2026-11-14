@@ -34,6 +34,32 @@ public class AutorizacionIntegrationTests
     }
 
     [Fact]
+    public async Task ListarPacientes_ConTokenDeVariosRoles_Retorna403AunqueUnoSeaAdmin()
+    {
+        // Arrange: S8 (REGLAS-MINIMAS, L50 #17), un token con más de un rol no tiene ninguno.
+        var cliente = _factory.CreateClient();
+        cliente.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+            "Bearer", TokenDePrueba.Generar(new[] { "paciente", "admin" }));
+
+        // Act
+        var response = await cliente.GetAsync("/api/pacientes");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(("ACCESO_DENEGADO", "No tiene permiso para realizar esta operación."), await ApiHelpers.LeerErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task Health_SinToken_Retorna200()
+    {
+        // Act: S8, /health es el único endpoint anónimo (lo consulta Consul).
+        var response = await _factory.CreateClient().GetAsync("/health");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task ListarPacientes_ConRolCocina_Retorna403AccesoDenegado()
     {
         // Act
