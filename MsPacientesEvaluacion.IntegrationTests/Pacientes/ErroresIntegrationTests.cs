@@ -312,6 +312,6 @@ public class ErroresIntegrationTests
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("CANTIDAD_INVALIDA", await ApiHelpers.LeerCodigoAsync(response));
+        Assert.Equal("CANTIDAD_DE_EVENTOS_INVALIDA", await ApiHelpers.LeerCodigoAsync(response));
     }
 }

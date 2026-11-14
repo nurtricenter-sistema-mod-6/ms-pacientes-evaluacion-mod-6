@@ -29,7 +29,7 @@ public class IntegracionController : ControllerBase
     {
         // S19: una cantidad fuera de rango es un error de entrada (400), no un fallo de la base.
         if (cantidad is < 1 or > CantidadMaxima)
-            return BadRequest(new { codigo = "CANTIDAD_INVALIDA", mensaje = $"La cantidad debe estar entre 1 y {CantidadMaxima}." });
+            return BadRequest(new { codigo = "CANTIDAD_DE_EVENTOS_INVALIDA", mensaje = $"La cantidad de eventos debe estar entre 1 y {CantidadMaxima}." });
 
         var eventos = await _store.ObtenerUltimosAsync(cantidad, cancellationToken);
         return Ok(eventos);
