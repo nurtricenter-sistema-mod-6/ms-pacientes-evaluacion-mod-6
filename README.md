@@ -92,7 +92,7 @@ D2.1). El 404 queda solo para un path que no existe.
 | `HABITOS_REQUERIDOS`, `ANTECEDENTES_REQUERIDOS`, `ANAMNESIS_REQUERIDA` | 400 | Anamnesis incompleta |
 | `ADHERENCIA_INVALIDA` | 400 | Adherencia distinta de `Alta`, `Media`, `Baja` |
 | `EVALUACION_ANTERIOR_REQUERIDA` | 400 | Comparación de tendencia sin evaluación anterior (uso interno del dominio) |
-| `CANTIDAD_INVALIDA` | 400 | `cantidad` fuera de 1..200 en `eventos-recibidos` |
+| `CANTIDAD_DE_EVENTOS_INVALIDA` | 400 | `cantidad` fuera de 1..200 en `eventos-recibidos` |
 | `PACIENTE_NO_ENCONTRADO` | 400 | El paciente no existe (id bien formado) |
 | `DATO_FUERA_DE_RANGO` | 400 | Un texto o número excede la longitud o la precisión de la columna |
 | `NO_AUTENTICADO` | 401 | Sin token o token inválido |
