@@ -15,6 +15,32 @@ public class PacienteTests
     // --- Registrar ---
 
     [Fact]
+    public void Registrar_ConNutricionistaVacio_LanzaIdInvalido()
+    {
+        // Act
+        var ex = Assert.Throws<DomainException>(() =>
+            Paciente.Registrar("Ana", "López", new DateOnly(1990, 5, 15), ContactoValido(), Guid.Empty));
+
+        // Assert: S27 (D2.1), un id vacío es ID_INVALIDO con el nombre del campo.
+        Assert.Equal("ID_INVALIDO", ex.Codigo);
+        Assert.Equal("El identificador 'nutricionistaId' no tiene un formato válido.", ex.Message);
+    }
+
+    [Fact]
+    public void AsignarNutricionista_ConGuidVacio_LanzaIdInvalido()
+    {
+        // Arrange
+        var paciente = Paciente.Registrar("Ana", "López", new DateOnly(1990, 5, 15), ContactoValido(), Guid.NewGuid());
+
+        // Act
+        var ex = Assert.Throws<DomainException>(() => paciente.AsignarNutricionista(Guid.Empty));
+
+        // Assert
+        Assert.Equal("ID_INVALIDO", ex.Codigo);
+        Assert.Equal("El identificador 'nutricionistaId' no tiene un formato válido.", ex.Message);
+    }
+
+    [Fact]
     public void Registrar_ConDatosValidos_CreaEnEstadoActivo()
     {
         // Arrange

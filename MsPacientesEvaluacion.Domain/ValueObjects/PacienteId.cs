@@ -8,7 +8,7 @@ public readonly record struct PacienteId
     public static PacienteId Crear() => new(Guid.NewGuid());
     public static PacienteId De(Guid valor)
     {
-        if (valor == Guid.Empty) throw ErroresPaciente.IdInvalido("el paciente");
+        if (valor == Guid.Empty) throw ErroresPaciente.IdInvalido("pacienteId");
         return new(valor);
     }
 }

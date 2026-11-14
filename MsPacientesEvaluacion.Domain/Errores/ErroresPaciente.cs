@@ -9,12 +9,12 @@ public static class ErroresPaciente
     // --- Validación (400) ---
     public static DomainException NombreRequerido() => Validacion("NOMBRE_REQUERIDO", "El nombre no puede estar vacío.");
     public static DomainException ApellidoRequerido() => Validacion("APELLIDO_REQUERIDO", "El apellido no puede estar vacío.");
-    public static DomainException NutricionistaRequerido() => Validacion("NUTRICIONISTA_REQUERIDO", "El nutricionista no puede ser un Guid vacío.");
     public static DomainException ContactoRequerido() => Validacion("CONTACTO_REQUERIDO", "Los datos de contacto son obligatorios.");
     public static DomainException EmailRequerido() => Validacion("EMAIL_REQUERIDO", "El email no puede estar vacío.");
     public static DomainException DireccionRequerida() => Validacion("DIRECCION_REQUERIDA", "La dirección no puede estar vacía.");
     public static DomainException TelefonoRequerido() => Validacion("TELEFONO_REQUERIDO", "El teléfono no puede estar vacío.");
-    public static DomainException IdInvalido(string entidad) => Validacion("ID_INVALIDO", $"El identificador de {entidad} no puede ser un Guid vacío.");
+    // S27 (REGLAS-MINIMAS D2.1): un id vacío es el mismo caso que un id mal formado, con el nombre del campo.
+    public static DomainException IdInvalido(string campo) => Validacion("ID_INVALIDO", $"El identificador '{campo}' no tiene un formato válido.");
     public static DomainException PesoInvalido() => Validacion("PESO_INVALIDO", "El peso debe ser mayor a cero.");
     public static DomainException AlturaInvalida() => Validacion("ALTURA_INVALIDA", "La altura debe ser mayor a cero.");
     public static DomainException CinturaInvalida() => Validacion("CINTURA_INVALIDA", "La cintura debe ser mayor a cero.");

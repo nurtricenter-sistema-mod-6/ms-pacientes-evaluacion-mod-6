@@ -11,6 +11,7 @@ public class PacienteIdTests
         // Arrange & Act & Assert
         var ex = Assert.Throws<DomainException>(() => PacienteId.De(Guid.Empty));
         Assert.Equal("ID_INVALIDO", ex.Codigo);
+        Assert.Equal("El identificador 'pacienteId' no tiene un formato válido.", ex.Message);
     }
 
     [Fact]

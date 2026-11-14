@@ -232,7 +232,7 @@ public class ErroresIntegrationTests
     }
 
     [Fact]
-    public async Task AsignarNutricionista_ConGuidVacio_Retorna400NutricionistaRequerido()
+    public async Task AsignarNutricionista_ConGuidVacio_Retorna400IdInvalido()
     {
         // Arrange
         var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
@@ -241,9 +241,35 @@ public class ErroresIntegrationTests
         var response = await _admin.PostAsJsonAsync(
             $"/api/pacientes/{pacienteId}/asignar-nutricionista", new { nutricionistaId = Guid.Empty });
 
-        // Assert
+        // Assert: S27 (D2.1), un id vacío es ID_INVALIDO con el nombre del campo.
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("NUTRICIONISTA_REQUERIDO", await ApiHelpers.LeerCodigoAsync(response));
+        Assert.Equal(("ID_INVALIDO", "El identificador 'nutricionistaId' no tiene un formato válido."), await ApiHelpers.LeerErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task RegistrarEvaluacion_ConPlanIdVacio_Retorna400IdInvalido()
+    {
+        // Arrange
+        var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
+        await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", ApiHelpers.ConsultaInicial());
+        var evaluacion = new
+        {
+            fecha = "2026-11-05",
+            peso = 79m,
+            cintura = 90m,
+            cadera = 100m,
+            imc = 26.1m,
+            observaciones = "Control",
+            adherencia = "Alta",
+            planId = Guid.Empty,
+        };
+
+        // Act
+        var response = await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/evaluaciones", evaluacion);
+
+        // Assert: T29, un plan vacío no se guarda.
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(("ID_INVALIDO", "El identificador 'planId' no tiene un formato válido."), await ApiHelpers.LeerErrorAsync(response));
     }
 
     [Fact]

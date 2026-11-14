@@ -49,7 +49,7 @@ public class Paciente
     {
         if (string.IsNullOrWhiteSpace(nombre)) throw ErroresPaciente.NombreRequerido();
         if (string.IsNullOrWhiteSpace(apellido)) throw ErroresPaciente.ApellidoRequerido();
-        if (nutricionistaId == Guid.Empty) throw ErroresPaciente.NutricionistaRequerido();
+        if (nutricionistaId == Guid.Empty) throw ErroresPaciente.IdInvalido("nutricionistaId");
         if (contacto is null) throw ErroresPaciente.ContactoRequerido();
 
         var paciente = new Paciente(PacienteId.Crear(), nombre, apellido, fechaNacimiento, contacto, nutricionistaId,
@@ -77,7 +77,7 @@ public class Paciente
     public void AsignarNutricionista(Guid nutricionistaId)
     {
         if (nutricionistaId == Guid.Empty)
-            throw ErroresPaciente.NutricionistaRequerido();
+            throw ErroresPaciente.IdInvalido("nutricionistaId");
         NutricionistaId = nutricionistaId;
     }
 

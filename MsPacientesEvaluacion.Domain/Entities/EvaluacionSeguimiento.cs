@@ -33,6 +33,8 @@ public class EvaluacionSeguimiento
     {
         if (peso <= 0) throw ErroresPaciente.PesoInvalido();
         if (medidas is null) throw ErroresPaciente.MedidasRequeridas();
+        // T29 (D6): un plan vacío nunca se guarda como si fuera un plan.
+        if (planId == Guid.Empty) throw ErroresPaciente.IdInvalido("planId");
 
         return new(EvaluacionId.Crear(), fecha, peso, medidas, observaciones ?? string.Empty, adherencia, planId);
     }

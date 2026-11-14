@@ -8,7 +8,7 @@ public readonly record struct AnamnesisId
     public static AnamnesisId Crear() => new(Guid.NewGuid());
     public static AnamnesisId De(Guid valor)
     {
-        if (valor == Guid.Empty) throw ErroresPaciente.IdInvalido("la anamnesis");
+        if (valor == Guid.Empty) throw ErroresPaciente.IdInvalido("anamnesisId");
         return new(valor);
     }
 }

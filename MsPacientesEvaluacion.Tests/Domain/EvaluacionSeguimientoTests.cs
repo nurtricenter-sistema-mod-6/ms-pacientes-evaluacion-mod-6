@@ -9,6 +9,18 @@ public class EvaluacionSeguimientoTests
     private static Medidas MedidasValidas() => Medidas.Crear(80m, 95m, 23m);
 
     [Fact]
+    public void Registrar_ConPlanIdVacio_LanzaIdInvalido()
+    {
+        // Act
+        var ex = Assert.Throws<MsPacientesEvaluacion.Domain.Errores.DomainException>(() => EvaluacionSeguimiento.Registrar(
+            new DateOnly(2026, 1, 1), 75m, MedidasValidas(), "Observacion", NivelAdherencia.Alta, Guid.Empty));
+
+        // Assert: T29 (D6), un plan vacío nunca se guarda; es un id inválido (S27, D2.1).
+        Assert.Equal("ID_INVALIDO", ex.Codigo);
+        Assert.Equal("El identificador 'planId' no tiene un formato válido.", ex.Message);
+    }
+
+    [Fact]
     public void CompararConAnterior_PesoMenor_RetornaMejora()
     {
         // Arrange
