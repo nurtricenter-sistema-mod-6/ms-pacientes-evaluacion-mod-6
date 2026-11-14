@@ -9,8 +9,12 @@ namespace MsPacientesEvaluacion.Api.Middleware;
 
 // S19 (D2): el único punto donde una excepción se vuelve un error HTTP. Ninguna entrada del
 // cliente produce un 500 y todo error responde {codigo, mensaje}.
-// - DomainException: su TipoError decide el estado (Validacion 400, Conflicto 409, NoEncontrado 404).
-// - DbUpdateConcurrencyException, índice único o FK: 409 CONFLICTO_DE_DATOS.
+// Los casos genéricos usan el catálogo común (S27, REGLAS-MINIMAS §2.2 D2.1).
+// - DomainException: su TipoError decide el estado (Validacion 400, Conflicto 409, NoEncontrado 400:
+//   S27, el 404 queda solo para un path inexistente).
+// - Cuerpo demasiado grande (Kestrel o límite de formulario): 413.
+// - ArgumentException o FormatException: 400 VALOR_INVALIDO, sin el texto de la excepción.
+// - DbUpdateConcurrencyException: 409 CONFLICTO_DE_CONCURRENCIA; índice único o FK: 409 CONFLICTO_DE_DATOS.
 // - Texto o número fuera de la columna: 400 DATO_FUERA_DE_RANGO.
 // - Base o broker inalcanzable: 503 SERVICIO_NO_DISPONIBLE, el cliente puede reintentar.
 // - Cualquier otra: 500 ERROR_INTERNO con mensaje fijo (nunca ex.Message), solo para un bug real.
@@ -44,27 +48,41 @@ public sealed class ExceptionHandlingMiddleware
             _logger.LogWarning("DomainException {Codigo}: {Mensaje}", ex.Codigo, ex.Message);
             await EscribirAsync(context, MapearHttpStatus(ex.Tipo), ex.Codigo, ex.Message);
         }
+        catch (Exception ex) when (EsCuerpoDemasiadoGrande(ex))
+        {
+            _logger.LogWarning(ex, "Cuerpo demasiado grande en {Metodo} {Ruta}", context.Request.Method, context.Request.Path);
+            await EscribirAsync(context, ErroresGenericos.SolicitudDemasiadoGrande);
+        }
+        catch (BadHttpRequestException ex)
+        {
+            // Cuerpo ilegible a nivel HTTP (fin inesperado, cabeceras inválidas).
+            _logger.LogWarning(ex, "Solicitud HTTP inválida en {Metodo} {Ruta}", context.Request.Method, context.Request.Path);
+            await EscribirAsync(context, ErroresGenericos.SolicitudInvalida);
+        }
+        catch (Exception ex) when (ex is ArgumentException or FormatException)
+        {
+            _logger.LogWarning(ex, "Valor inválido en {Metodo} {Ruta}", context.Request.Method, context.Request.Path);
+            await EscribirAsync(context, ErroresGenericos.ValorInvalido);
+        }
         catch (DbUpdateConcurrencyException ex)
         {
             _logger.LogWarning(ex, "Conflicto de concurrencia en {Metodo} {Ruta}", context.Request.Method, context.Request.Path);
-            await EscribirConflictoAsync(context);
+            await EscribirAsync(context, ErroresGenericos.ConflictoDeConcurrencia);
         }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException sql && Duplicados.Contains(sql.Number))
         {
             _logger.LogWarning(ex, "Conflicto de datos (SQL {Numero})", sql.Number);
-            await EscribirConflictoAsync(context);
+            await EscribirAsync(context, ErroresGenericos.ConflictoDeDatos);
         }
         catch (DbUpdateException ex) when (EsFueraDeRango(ex.InnerException))
         {
             _logger.LogWarning(ex, "Dato fuera de rango al guardar");
-            await EscribirAsync(context, StatusCodes.Status400BadRequest, "DATO_FUERA_DE_RANGO",
-                "Un valor de la solicitud excede la longitud o el rango permitido.");
+            await EscribirAsync(context, ErroresGenericos.DatoFueraDeRango);
         }
         catch (Exception ex) when (EsServicioNoDisponible(ex))
         {
             _logger.LogError(ex, "Base de datos o broker no disponible en {Metodo} {Ruta}", context.Request.Method, context.Request.Path);
-            await EscribirAsync(context, StatusCodes.Status503ServiceUnavailable, "SERVICIO_NO_DISPONIBLE",
-                "El servicio no está disponible en este momento. Intente nuevamente en unos segundos.");
+            await EscribirAsync(context, ErroresGenericos.ServicioNoDisponible);
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
@@ -73,10 +91,18 @@ public sealed class ExceptionHandlingMiddleware
         catch (Exception ex)
         {
             _logger.LogError(ex, "Excepción no controlada en {Metodo} {Ruta}", context.Request.Method, context.Request.Path);
-            await EscribirAsync(context, StatusCodes.Status500InternalServerError, "ERROR_INTERNO",
-                "Error interno del servidor. Intente nuevamente o contacte al administrador.");
+            await EscribirAsync(context, ErroresGenericos.ErrorInterno);
         }
     }
+
+    // Kestrel lanza BadHttpRequestException(413) al pasar MaxRequestBodySize; el lector
+    // de formularios lanza InvalidDataException al pasar sus límites (multipart).
+    private static bool EsCuerpoDemasiadoGrande(Exception ex) => ex switch
+    {
+        BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => true,
+        InvalidDataException => true,
+        _ => false,
+    };
 
     // El servidor rechaza el valor (truncamiento, desbordamiento) o SqlClient no puede
     // convertir el parámetro a la precisión de la columna (decimal(8,2) con 99999999).
@@ -98,12 +124,12 @@ public sealed class ExceptionHandlingMiddleware
     private static int MapearHttpStatus(TipoError tipo) => tipo switch
     {
         TipoError.Conflicto => StatusCodes.Status409Conflict,
-        TipoError.NoEncontrado => StatusCodes.Status404NotFound,
+        TipoError.NoEncontrado => StatusCodes.Status400BadRequest, // S27: el 404 es solo para un path inexistente
         _ => StatusCodes.Status400BadRequest,
     };
 
-    private static Task EscribirConflictoAsync(HttpContext context) =>
-        EscribirAsync(context, StatusCodes.Status409Conflict, "CONFLICTO_DE_DATOS", "La operación entra en conflicto con datos existentes.");
+    private static Task EscribirAsync(HttpContext context, ErrorGenerico error) =>
+        EscribirAsync(context, error.Status, error.Codigo, error.Mensaje);
 
     private static async Task EscribirAsync(HttpContext context, int status, string codigo, string mensaje)
     {

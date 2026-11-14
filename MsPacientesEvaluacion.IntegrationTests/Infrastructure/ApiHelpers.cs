@@ -67,6 +67,14 @@ public static class ApiHelpers
         return body.Codigo;
     }
 
+    /// <summary>S27 (D2.1): los casos genéricos llevan el código y el mensaje exactos del catálogo común.</summary>
+    public static async Task<(string Codigo, string Mensaje)> LeerErrorAsync(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadFromJsonAsync<ErrorDto>(JsonOptions);
+        Assert.NotNull(body);
+        return (body.Codigo, body.Mensaje);
+    }
+
     public sealed record IdCreado(Guid Id);
 
     public sealed record ErrorDto(string Codigo, string Mensaje);

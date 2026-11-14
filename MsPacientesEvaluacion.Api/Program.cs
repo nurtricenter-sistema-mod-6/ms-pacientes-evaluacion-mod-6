@@ -28,16 +28,21 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options 
 {
     // Los 4xx sin cuerpo (404, 415...) los escribe UseStatusCodePages, no un ProblemDetails.
     options.SuppressMapClientErrors = true;
+    // S27 (D2.1): un Guid mal formado en la ruta o la query es ID_INVALIDO con el nombre del parámetro.
     options.InvalidModelStateResponseFactory = context =>
     {
-        var campo = context.ModelState
-            .Where(e => e.Value?.Errors.Count > 0)
-            .Select(e => e.Key)
-            .FirstOrDefault();
-        var mensaje = string.IsNullOrEmpty(campo)
-            ? "La solicitud no es válida."
-            : $"El campo '{campo}' no tiene un valor válido.";
-        return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new { codigo = "SOLICITUD_INVALIDA", mensaje });
+        var claves = context.ModelState.Where(e => e.Value?.Errors.Count > 0).Select(e => e.Key).ToList();
+        var idMalFormado = claves.FirstOrDefault(clave => context.ActionDescriptor.Parameters
+            .Any(p => p.Name == clave && (p.ParameterType == typeof(Guid) || p.ParameterType == typeof(Guid?))));
+        if (idMalFormado is not null)
+            return RespuestasDeError.ComoResultado(ErroresGenericos.IdInvalido(idMalFormado));
+
+        // El lector JSON informa el campo como "$.campo"; se prefiere a la clave del parámetro.
+        var campo = claves.FirstOrDefault(c => c.StartsWith("$.", StringComparison.Ordinal))?[2..]
+            ?? claves.FirstOrDefault(c => c != "$" && !c.StartsWith('$'));
+        return RespuestasDeError.ComoResultado(string.IsNullOrEmpty(campo)
+            ? ErroresGenericos.SolicitudInvalida
+            : ErroresGenericos.CampoInvalido(campo));
     };
 });
 builder.Services.AddEndpointsApiExplorer();
@@ -74,11 +79,9 @@ builder.Services
             OnChallenge = async context =>
             {
                 context.HandleResponse();
-                await RespuestasDeError.EscribirAsync(context.Response, StatusCodes.Status401Unauthorized,
-                    "NO_AUTENTICADO", "Se requiere un token válido emitido por el API Gateway.");
+                await RespuestasDeError.EscribirAsync(context.Response, ErroresGenericos.NoAutenticado);
             },
-            OnForbidden = context => RespuestasDeError.EscribirAsync(context.Response, StatusCodes.Status403Forbidden,
-                "ACCESO_DENEGADO", "El rol del usuario no permite esta operación."),
+            OnForbidden = context => RespuestasDeError.EscribirAsync(context.Response, ErroresGenericos.AccesoDenegado),
         };
     });
 
@@ -140,16 +143,7 @@ app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseStatusCodePages(async context =>
 {
     var response = context.HttpContext.Response;
-    var (codigo, mensaje) = response.StatusCode switch
-    {
-        StatusCodes.Status404NotFound => ("RECURSO_NO_ENCONTRADO", "El recurso solicitado no existe."),
-        StatusCodes.Status405MethodNotAllowed => ("METODO_NO_PERMITIDO", "El método HTTP no está permitido en este recurso."),
-        StatusCodes.Status415UnsupportedMediaType => ("SOLICITUD_INVALIDA", "El tipo de contenido de la solicitud no es válido."),
-        StatusCodes.Status401Unauthorized => ("NO_AUTENTICADO", "Se requiere un token válido emitido por el API Gateway."),
-        StatusCodes.Status403Forbidden => ("ACCESO_DENEGADO", "El rol del usuario no permite esta operación."),
-        _ => ("SOLICITUD_INVALIDA", "La solicitud no es válida."),
-    };
-    await RespuestasDeError.EscribirAsync(response, response.StatusCode, codigo, mensaje);
+    await RespuestasDeError.EscribirAsync(response, ErroresGenericos.PorStatus(response.StatusCode));
 });
 
 if (app.Environment.IsDevelopment())

@@ -148,7 +148,7 @@ public class PacientesIntegrationTests : IAsyncLifetime
     // Test 3 — Flujo incorrecto: paciente inexistente
     // -----------------------------------------------------------------------
     [Fact]
-    public async Task RegistrarConsultaInicial_PacienteInexistente_Retorna404()
+    public async Task RegistrarConsultaInicial_PacienteInexistente_Retorna400()
     {
         // Arrange: id que no existe en la base de datos
         var idInexistente = Guid.NewGuid();
@@ -166,8 +166,8 @@ public class PacientesIntegrationTests : IAsyncLifetime
         // Act
         var response = await _client.PostAsJsonAsync($"/api/pacientes/{idInexistente}/consulta-inicial", requestConsulta);
 
-        // Assert — el handler lanza PACIENTE_NO_ENCONTRADO; el middleware lo mapea a 404
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        // Assert — el handler lanza PACIENTE_NO_ENCONTRADO; el middleware lo mapea a 400 (S27)
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     // -----------------------------------------------------------------------

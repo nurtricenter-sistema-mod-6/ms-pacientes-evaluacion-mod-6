@@ -39,9 +39,9 @@ public class AutorizacionIntegrationTests
         // Act
         var response = await _factory.ClienteCon("cocina").GetAsync("/api/pacientes");
 
-        // Assert
+        // Assert: S27 (D2.1), el mismo mensaje del catálogo común en todos los servicios.
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("ACCESO_DENEGADO", await ApiHelpers.LeerCodigoAsync(response));
+        Assert.Equal(("ACCESO_DENEGADO", "No tiene permiso para realizar esta operación."), await ApiHelpers.LeerErrorAsync(response));
     }
 
     [Fact]
@@ -214,9 +214,9 @@ public class AutorizacionIntegrationTests
         // Act
         var response = await _factory.ClienteCon("paciente", otroPacienteId.ToString()).GetAsync($"/api/pacientes/{pacienteId}");
 
-        // Assert
+        // Assert: un recurso ajeno es el mismo caso que un rol insuficiente (S26 #17, S27).
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("ACCESO_DENEGADO", await ApiHelpers.LeerCodigoAsync(response));
+        Assert.Equal(("ACCESO_DENEGADO", "No tiene permiso para realizar esta operación."), await ApiHelpers.LeerErrorAsync(response));
     }
 
     [Fact]

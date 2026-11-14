@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MsPacientesEvaluacion.Api.Middleware;
 using MsPacientesEvaluacion.Api.Seguridad;
 using MsPacientesEvaluacion.Application.Commands.AsignarNutricionista;
 using MsPacientesEvaluacion.Application.Commands.DesactivarPaciente;
@@ -117,9 +118,6 @@ public class PacientesController : ControllerBase
         return NoContent();
     }
 
-    private ObjectResult RecursoAjeno() => StatusCode(StatusCodes.Status403Forbidden, new
-    {
-        codigo = "ACCESO_DENEGADO",
-        mensaje = "El paciente solo puede consultar sus propios datos.",
-    });
+    // S27: un recurso ajeno es el mismo caso que un rol insuficiente (mismo código y mensaje).
+    private static ObjectResult RecursoAjeno() => RespuestasDeError.ComoResultado(ErroresGenericos.AccesoDenegado);
 }

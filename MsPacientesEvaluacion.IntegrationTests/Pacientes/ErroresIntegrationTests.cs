@@ -21,14 +21,14 @@ public class ErroresIntegrationTests
     private static StringContent Json(string cuerpo) => new(cuerpo, Encoding.UTF8, "application/json");
 
     [Fact]
-    public async Task ObtenerPorId_ConGuidMalformado_Retorna400SolicitudInvalida()
+    public async Task ObtenerPorId_ConGuidMalformado_Retorna400IdInvalido()
     {
         // Act
         var response = await _admin.GetAsync("/api/pacientes/no-es-un-guid");
 
-        // Assert
+        // Assert: S27 (D2.1), un id mal formado en la ruta es ID_INVALIDO con el nombre del parámetro.
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("SOLICITUD_INVALIDA", await ApiHelpers.LeerCodigoAsync(response));
+        Assert.Equal(("ID_INVALIDO", "El identificador 'id' no tiene un formato válido."), await ApiHelpers.LeerErrorAsync(response));
     }
 
     [Fact]
@@ -43,14 +43,28 @@ public class ErroresIntegrationTests
     }
 
     [Fact]
-    public async Task ObtenerPorId_PacienteInexistente_Retorna404PacienteNoEncontrado()
+    public async Task ObtenerPorId_PacienteInexistente_Retorna400PacienteNoEncontrado()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+
+        // Act
+        var response = await _admin.GetAsync($"/api/pacientes/{id}");
+
+        // Assert: S27, el 404 queda solo para un path que no existe.
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(("PACIENTE_NO_ENCONTRADO", $"No existe el paciente '{id}'."), await ApiHelpers.LeerErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task PathInexistente_Retorna404RecursoNoEncontrado()
     {
         // Act
-        var response = await _admin.GetAsync($"/api/pacientes/{Guid.NewGuid()}");
+        var response = await _admin.GetAsync("/api/no-existe");
 
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("PACIENTE_NO_ENCONTRADO", await ApiHelpers.LeerCodigoAsync(response));
+        Assert.Equal(("RECURSO_NO_ENCONTRADO", "El recurso solicitado no existe."), await ApiHelpers.LeerErrorAsync(response));
     }
 
     [Fact]
@@ -116,7 +130,8 @@ public class ErroresIntegrationTests
 
         // Assert
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
-        Assert.Equal("SOLICITUD_INVALIDA", await ApiHelpers.LeerCodigoAsync(response));
+        Assert.Equal(("TIPO_DE_CONTENIDO_NO_SOPORTADO", "El tipo de contenido de la solicitud no está soportado."),
+            await ApiHelpers.LeerErrorAsync(response));
     }
 
     [Fact]
@@ -131,13 +146,13 @@ public class ErroresIntegrationTests
     }
 
     [Fact]
-    public async Task RegistrarConsultaInicial_PacienteInexistente_Retorna404PacienteNoEncontrado()
+    public async Task RegistrarConsultaInicial_PacienteInexistente_Retorna400PacienteNoEncontrado()
     {
         // Act
         var response = await _admin.PostAsJsonAsync($"/api/pacientes/{Guid.NewGuid()}/consulta-inicial", ApiHelpers.ConsultaInicial());
 
         // Assert
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("PACIENTE_NO_ENCONTRADO", await ApiHelpers.LeerCodigoAsync(response));
     }
 

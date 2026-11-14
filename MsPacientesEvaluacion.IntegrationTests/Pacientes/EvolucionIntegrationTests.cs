@@ -117,13 +117,13 @@ public class EvolucionIntegrationTests
     }
 
     [Fact]
-    public async Task Evolucion_PacienteInexistente_Retorna404PacienteNoEncontrado()
+    public async Task Evolucion_PacienteInexistente_Retorna400PacienteNoEncontrado()
     {
         // Act
         var response = await _admin.GetAsync($"/api/pacientes/{Guid.NewGuid()}/evolucion");
 
         // Assert
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("PACIENTE_NO_ENCONTRADO", await ApiHelpers.LeerCodigoAsync(response));
     }
 }

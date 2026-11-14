@@ -38,7 +38,7 @@ public static class ErroresPaciente
 
     // --- No encontrado (404) ---
     public static DomainException PacienteNoEncontrado(Guid pacienteId) =>
-        new("PACIENTE_NO_ENCONTRADO", $"Paciente {pacienteId} no encontrado.", TipoError.NoEncontrado);
+        new("PACIENTE_NO_ENCONTRADO", $"No existe el paciente '{pacienteId}'.", TipoError.NoEncontrado);
 
     private static DomainException Validacion(string codigo, string mensaje) => new(codigo, mensaje, TipoError.Validacion);
 }
