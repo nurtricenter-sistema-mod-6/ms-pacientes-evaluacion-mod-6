@@ -161,10 +161,9 @@ dotnet ef migrations add <Nombre> --project MsPacientesEvaluacion.Infrastructure
 ```
 dotnet test MsPacientesEvaluacion.Tests             # dominio, handlers y arquitectura (A2)
 dotnet test MsPacientesEvaluacion.IntegrationTests  # requiere Docker: SQL Server real (Testcontainers)
-dotnet test MsPacientesEvaluacion.ContractTests     # requiere Docker; lee el pact de ../ms-produccion-alimentos/pacts
 ```
 
-Los tests de integración y de contrato levantan un contenedor `mcr.microsoft.com/mssql/server:2022-latest`
-propio, aplican las migraciones reales y no borran ni truncan datos: cada test crea sus pacientes. El
-pact lo escribe el consumidor (`ms-produccion-alimentos`, ContractTests); hay que correr ese proyecto
-antes si el archivo no existe.
+Los tests de integración levantan un contenedor `mcr.microsoft.com/mssql/server:2022-latest` propio,
+aplican las migraciones reales y no borran ni truncan datos: cada test crea sus pacientes. El servicio
+no tiene tests de contrato: nadie consume su HTTP desde otro servicio (A4), y la verificación de
+proveedor del antiguo pact con `ms-produccion-alimentos` se retiró en P9.
