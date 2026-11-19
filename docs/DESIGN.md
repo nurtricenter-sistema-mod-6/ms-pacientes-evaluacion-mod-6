@@ -593,7 +593,7 @@ cd ..\katering\ms-pacientes-evaluacion; docker compose up -d --build
 - **Email no único.** Aceptado por el usuario (L56, §18).
 - **No modelado del caso de estudio.** La solicitud de análisis clínicos no está modelada (ESTADO-IMPLEMENTACION §4.1). La evolución se calcula solo con el peso; cintura, cadera e IMC se devuelven pero no entran en la tendencia.
 - **Pact de mensajes.** No hay test de contrato de mensajes para los dos eventos publicados (no verificado si lo cubre un consumidor).
-- **`Enum.Parse` en la persistencia.** Las conversiones de EF de `Estado` y `Adherencia` (`PacientesDbContext`) leen el texto de la columna con `Enum.Parse`, no con `TryParse`. Solo leen valores que el propio servicio escribió, pero contradicen la regla «nunca `Parse`» de la guía raíz.
+- **`Enum.Parse` en la persistencia.** Las conversiones de EF de `Estado` y `Adherencia` (`PacientesDbContext`) leen el texto de la columna con `Enum.Parse`. Es intencional: solo leen valores que el propio servicio escribió con `ToString()`, y un valor desconocido en la base es corrupción de datos que debe fallar fuerte. La regla «nunca `Parse`» de la guía raíz aplica a lo que llega de afuera (INC-10, resuelta con la opción B).
 - **Tipo del evento `evaluacion.registrada`.** No existe un tipo `INICIAL` en este servicio: el único valor publicado es `CONTROL`. No hay incoherencia abierta en [`../../../INCOHERENCIAS.md`](../../../INCOHERENCIAS.md) sobre este punto.
 
 Ninguna incoherencia abierta de [`../../../INCOHERENCIAS.md`](../../../INCOHERENCIAS.md) afecta a BC1. La pertenencia usa el claim `paciente_id` (INC-2) y ningún servicio tiene pacts HTTP hacia este (INC-5).
