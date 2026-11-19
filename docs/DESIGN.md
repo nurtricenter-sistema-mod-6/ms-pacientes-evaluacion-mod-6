@@ -505,8 +505,8 @@ SQL Server 2022. EF Core 8 con `Database.Migrate()` al arrancar (se desactiva co
 
 - **Unitarias.** xUnit y Moq. Cubren el agregado (`PacienteTests`), entidades y objetos de valor, los cinco handlers de comando con repositorio simulado, la evolución (`EvolucionMedicionesTests`), `ZonaNegocio` y la arquitectura (`CapasTests`: Application no referencia EF Core; Domain no referencia EF, ASP.NET, RabbitMQ ni MediatR, A2).
 - **Integración.** Contra una base real, nunca en memoria. `PacientesApiFactory` levanta el host con `RabbitMq:Habilitado=false` y un reloj fijo; `PacientesApiSinBaseFactory` simula la base caída. Archivos: `PacientesIntegrationTests`, `AutorizacionIntegrationTests` (roles, pertenencia, varios roles), `ErroresIntegrationTests`, `EvolucionIntegrationTests`, `RespuestasIntegrationTests` (200 con el paciente en las cinco escrituras), `AuditoriaIntegrationTests` (-04:00), `InboxIntegrationTests` (mismo `MessageId` dos veces, payload no JSON, routing key sin manejador), `SaludIntegrationTests` (`/health` 200 y 503) y `MiddlewareDeErroresTests`.
-- **Contrato.** El servicio no tiene proyecto de tests de contrato: ningún servicio consume su HTTP (A4), así que no hay pact de proveedor que verificar.
-- **Cobertura mínima (K4).** Un test por invariante; Outbox e Inbox con test de integración (hay de Inbox y de Outbox en `AuditoriaIntegrationTests`). No hay test de contrato de mensajes (Pact de mensajes) para `paciente.registrado` ni `evaluacion.registrada` (no verificado si lo cubre otro servicio).
+- **Contrato.** Ningún servicio consume su HTTP (A4), así que no hay pact de proveedor que verificar. Los dos eventos publicados tienen test de contrato de mensaje en `MsPacientesEvaluacion.Tests/Contrato/EventosPublicadosContractTests.cs`: serializan con `JsonEventos.Opciones`, como el outbox, y comparan los campos con el catálogo §5 (INC-18).
+- **Cobertura mínima (K4).** Un test por invariante; Outbox e Inbox con test de integración (hay de Inbox y de Outbox en `AuditoriaIntegrationTests`); un test de contrato por evento publicado (`paciente.registrado`, `evaluacion.registrada`).
 
 Cómo correr (desde la carpeta del servicio):
 
@@ -592,7 +592,6 @@ cd ..\katering\ms-pacientes-evaluacion; docker compose up -d --build
 - **Sin concurrencia optimista.** El modelo no define token de concurrencia, así que dos escrituras simultáneas sobre un paciente se resuelven por última escritura; el 409 `CONFLICTO_DE_CONCURRENCIA` solo aplica si EF lo detecta.
 - **Email no único.** Aceptado por el usuario (L56, §18).
 - **No modelado del caso de estudio.** La solicitud de análisis clínicos no está modelada (ESTADO-IMPLEMENTACION §4.1). La evolución se calcula solo con el peso; cintura, cadera e IMC se devuelven pero no entran en la tendencia.
-- **Pact de mensajes.** No hay test de contrato de mensajes para los dos eventos publicados (no verificado si lo cubre un consumidor).
 - **`Enum.Parse` en la persistencia.** Las conversiones de EF de `Estado` y `Adherencia` (`PacientesDbContext`) leen el texto de la columna con `Enum.Parse`. Es intencional: solo leen valores que el propio servicio escribió con `ToString()`, y un valor desconocido en la base es corrupción de datos que debe fallar fuerte. La regla «nunca `Parse`» de la guía raíz aplica a lo que llega de afuera (INC-10, resuelta con la opción B).
 - **Tipo del evento `evaluacion.registrada`.** No existe un tipo `INICIAL` en este servicio: el único valor publicado es `CONTROL`. No hay incoherencia abierta en [`../../../INCOHERENCIAS.md`](../../../INCOHERENCIAS.md) sobre este punto.
 

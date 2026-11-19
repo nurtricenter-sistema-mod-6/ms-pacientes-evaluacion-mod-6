@@ -27,6 +27,7 @@
   <ItemGroup>
     <ProjectReference Include="..\MsPacientesEvaluacion.Domain\MsPacientesEvaluacion.Domain.csproj" />
     <ProjectReference Include="..\MsPacientesEvaluacion.Application\MsPacientesEvaluacion.Application.csproj" />
+    <ProjectReference Include="..\MsPacientesEvaluacion.Infrastructure\MsPacientesEvaluacion.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
