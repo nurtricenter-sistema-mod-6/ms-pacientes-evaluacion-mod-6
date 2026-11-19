@@ -90,6 +90,53 @@ public class ErroresIntegrationTests
     }
 
     [Fact]
+    public async Task RegistrarPaciente_SinApellido_Retorna400ConElCampoEnCamelCase()
+    {
+        // Arrange
+        var paciente = new
+        {
+            nombre = "Ana",
+            fechaNacimiento = "1990-05-15",
+            email = $"{Guid.NewGuid():N}@mail.com",
+            direccion = "Av. Las Flores 789",
+            telefono = "555-0001",
+            nutricionistaId = Guid.NewGuid(),
+        };
+
+        // Act
+        var response = await _admin.PostAsJsonAsync("/api/pacientes", paciente);
+
+        // Assert: INC-39 (D2.1), el {campo} del mensaje va en camelCase, como en el JSON.
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(("SOLICITUD_INVALIDA", "El campo 'apellido' no tiene un valor válido."),
+            await ApiHelpers.LeerErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task RegistrarPaciente_ConFechaNacimientoMalformada_Retorna400ConElCampoDelJson()
+    {
+        // Arrange
+        var paciente = new
+        {
+            nombre = "Ana",
+            apellido = "Pérez",
+            fechaNacimiento = "no-es-fecha",
+            email = $"{Guid.NewGuid():N}@mail.com",
+            direccion = "Av. Las Flores 789",
+            telefono = "555-0001",
+            nutricionistaId = Guid.NewGuid(),
+        };
+
+        // Act
+        var response = await _admin.PostAsJsonAsync("/api/pacientes", paciente);
+
+        // Assert: el lector JSON informa "$.fechaNacimiento" y el mensaje conserva ese nombre.
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(("SOLICITUD_INVALIDA", "El campo 'fechaNacimiento' no tiene un valor válido."),
+            await ApiHelpers.LeerErrorAsync(response));
+    }
+
+    [Fact]
     public async Task RegistrarPaciente_ConCuerpoVacio_Retorna400SolicitudInvalida()
     {
         // Act
@@ -302,6 +349,51 @@ public class ErroresIntegrationTests
         // Assert: T29, un plan vacío no se guarda.
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(("ID_INVALIDO", "El identificador 'planId' no tiene un formato válido."), await ApiHelpers.LeerErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task RegistrarConsultaInicial_SinNecesidadesEspecificas_Retorna200()
+    {
+        // Arrange
+        var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
+        var consulta = new
+        {
+            fecha = "2026-11-02",
+            peso = 80m,
+            altura = 1.75m,
+            habitosAlimenticios = "Tres comidas al día",
+            antecedentesClinicos = "Ninguno",
+        };
+
+        // Act
+        var response = await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", consulta);
+
+        // Assert: INC-31, las necesidades específicas son opcionales (I8 solo exige hábitos y antecedentes).
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RegistrarEvaluacion_SinObservaciones_Retorna200()
+    {
+        // Arrange
+        var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
+        await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", ApiHelpers.ConsultaInicial());
+        var evaluacion = new
+        {
+            fecha = "2026-11-05",
+            peso = 79m,
+            cintura = 90m,
+            cadera = 100m,
+            imc = 26.1m,
+            adherencia = "Alta",
+            planId = Guid.NewGuid(),
+        };
+
+        // Act
+        var response = await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/evaluaciones", evaluacion);
+
+        // Assert: INC-31, las observaciones de la evaluación son opcionales.
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]

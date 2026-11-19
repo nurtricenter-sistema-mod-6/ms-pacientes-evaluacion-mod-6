@@ -2,7 +2,7 @@
 
 Microservicio de Pacientes y Evaluación Nutricional — parte del proyecto **NurTricenter** (Diplomado de Arquitectura de Microservicios).
 
-Responsable de: registro de pacientes, consultas iniciales, evaluaciones de seguimiento, asignación de nutricionista, y publicación del evento `PacienteRegistrado` (vía RabbitMQ, con patrón Transactional Outbox) para que lo consuma el microservicio de Producción.
+Responsable de: registro de pacientes, consultas iniciales, evaluaciones de seguimiento, asignación de nutricionista, y publicación de los eventos `paciente.registrado` y `evaluacion.registrada` (vía RabbitMQ, con patrón Transactional Outbox). Contratos y facturación consume los dos con efecto; Producción solo registra `paciente.registrado` en su log (catálogo de `ESTADO-IMPLEMENTACION.md` §5).
 
 ## Tecnología
 

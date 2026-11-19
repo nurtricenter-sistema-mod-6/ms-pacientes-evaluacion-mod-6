@@ -10,6 +10,6 @@ public record RegistrarEvaluacionCommand(
     decimal Cintura,
     decimal Cadera,
     decimal Imc,
-    string Observaciones,
+    string? Observaciones,
     string Adherencia,
     Guid PlanId) : IRequest<Unit>;

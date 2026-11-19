@@ -38,8 +38,10 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options 
             return RespuestasDeError.ComoResultado(ErroresGenericos.IdInvalido(idMalFormado));
 
         // El lector JSON informa el campo como "$.campo"; se prefiere a la clave del parámetro.
+        // INC-39 (D2.1): un campo requerido que falta llega con el nombre de la propiedad C#
+        // ("Apellido"); el mensaje usa el nombre JSON en camelCase, segmento por segmento.
         var campo = claves.FirstOrDefault(c => c.StartsWith("$.", StringComparison.Ordinal))?[2..]
-            ?? claves.FirstOrDefault(c => c != "$" && !c.StartsWith('$'));
+            ?? ComoCamelCase(claves.FirstOrDefault(c => c != "$" && !c.StartsWith('$')));
         return RespuestasDeError.ComoResultado(string.IsNullOrEmpty(campo)
             ? ErroresGenericos.SolicitudInvalida
             : ErroresGenericos.CampoInvalido(campo));
@@ -178,4 +180,9 @@ app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks
 app.MapControllers();
 app.Run();
 
-public partial class Program { }
+public partial class Program
+{
+    private static string? ComoCamelCase(string? clave) => clave is null
+        ? null
+        : string.Join('.', clave.Split('.').Select(System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName));
+}

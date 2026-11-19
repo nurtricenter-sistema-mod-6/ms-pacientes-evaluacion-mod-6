@@ -25,7 +25,7 @@ public class Anamnesis
         NecesidadesEspecificas = necesidadesEspecificas;
     }
 
-    public static Anamnesis Registrar(string habitosAlimenticios, string antecedentesClinicos, string necesidadesEspecificas)
+    public static Anamnesis Registrar(string habitosAlimenticios, string antecedentesClinicos, string? necesidadesEspecificas)
     {
         if (string.IsNullOrWhiteSpace(habitosAlimenticios))
             throw ErroresPaciente.HabitosRequeridos();

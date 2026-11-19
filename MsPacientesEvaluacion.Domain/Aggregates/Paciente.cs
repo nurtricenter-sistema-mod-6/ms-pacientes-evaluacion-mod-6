@@ -69,7 +69,7 @@ public class Paciente
     }
 
     public void RegistrarEvaluacion(DateOnly fecha, decimal peso, Medidas medidas,
-        string observaciones, NivelAdherencia adherencia, Guid planId)
+        string? observaciones, NivelAdherencia adherencia, Guid planId)
     {
         ExigirActivo();
         // T29 (caso de estudio): la evaluación de seguimiento parte de la consulta inicial.

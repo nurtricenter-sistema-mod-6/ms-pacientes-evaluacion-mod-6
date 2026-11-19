@@ -9,4 +9,4 @@ public record RegistrarConsultaInicialCommand(
     decimal Altura,
     string HabitosAlimenticios,
     string AntecedentesClinicos,
-    string NecesidadesEspecificas) : IRequest<Unit>;
+    string? NecesidadesEspecificas) : IRequest<Unit>;

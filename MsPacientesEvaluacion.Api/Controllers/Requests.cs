@@ -8,7 +8,7 @@ public record RegistrarConsultaInicialRequest(
     decimal Altura,
     string HabitosAlimenticios,
     string AntecedentesClinicos,
-    string NecesidadesEspecificas);
+    string? NecesidadesEspecificas);
 
 public record RegistrarEvaluacionRequest(
     DateOnly Fecha,
@@ -16,7 +16,7 @@ public record RegistrarEvaluacionRequest(
     decimal Cintura,
     decimal Cadera,
     decimal Imc,
-    string Observaciones,
+    string? Observaciones,
     string Adherencia,
     Guid PlanId);
 

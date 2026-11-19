@@ -29,7 +29,7 @@ public class EvaluacionSeguimiento
     }
 
     public static EvaluacionSeguimiento Registrar(DateOnly fecha, decimal peso, Medidas medidas,
-        string observaciones, NivelAdherencia adherencia, Guid planId)
+        string? observaciones, NivelAdherencia adherencia, Guid planId)
     {
         if (peso <= 0) throw ErroresPaciente.PesoInvalido();
         if (medidas is null) throw ErroresPaciente.MedidasRequeridas();
