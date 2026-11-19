@@ -165,5 +165,4 @@ dotnet test MsPacientesEvaluacion.IntegrationTests  # requiere Docker: SQL Serve
 
 Los tests de integración levantan un contenedor `mcr.microsoft.com/mssql/server:2022-latest` propio,
 aplican las migraciones reales y no borran ni truncan datos: cada test crea sus pacientes. El servicio
-no tiene tests de contrato: nadie consume su HTTP desde otro servicio (A4), y la verificación de
-proveedor del antiguo pact con `ms-produccion-alimentos` se retiró en P9.
+no tiene tests de contrato: nadie consume su HTTP desde otro servicio (A4).
