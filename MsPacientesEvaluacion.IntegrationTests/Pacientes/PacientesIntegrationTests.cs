@@ -41,9 +41,6 @@ public class PacientesIntegrationTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
-    // -----------------------------------------------------------------------
-    // Helper: crea un paciente y devuelve su id
-    // -----------------------------------------------------------------------
     private async Task<Guid> CrearPacienteAsync(string nombre = "Luis", string apellido = "Ramírez")
     {
         var request = new
@@ -94,7 +91,7 @@ public class PacientesIntegrationTests : IAsyncLifetime
         Assert.NotNull(body);
         Assert.NotEqual(Guid.Empty, body.Id);
 
-        // Assert — Persistencia (ToList en memoria para evitar limitación de traducción de SQLite con Value Objects)
+        // Assert — Persistencia
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<PacientesDbContext>();
 
@@ -132,7 +129,7 @@ public class PacientesIntegrationTests : IAsyncLifetime
         // Assert — HTTP
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        // Assert — Persistencia (ToList en memoria para evitar limitación de traducción de SQLite con Value Objects)
+        // Assert — Persistencia
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<PacientesDbContext>();
 
@@ -166,7 +163,7 @@ public class PacientesIntegrationTests : IAsyncLifetime
         // Act
         var response = await _client.PostAsJsonAsync($"/api/pacientes/{idInexistente}/consulta-inicial", requestConsulta);
 
-        // Assert — el handler lanza PACIENTE_NO_ENCONTRADO; el middleware lo mapea a 400 (S27)
+        // Assert — el handler lanza PACIENTE_NO_ENCONTRADO; el middleware lo mapea a 400 (D2)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
@@ -196,11 +193,10 @@ public class PacientesIntegrationTests : IAsyncLifetime
         // Act — segunda consulta al mismo paciente
         var segundaRespuesta = await _client.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", requestConsulta);
 
-        // Assert — conflicto de estado: S19 lo responde 409 (antes 400)
+        // Assert — conflicto de estado: 409
         Assert.Equal(HttpStatusCode.Conflict, segundaRespuesta.StatusCode);
     }
 }
 
-// DTO para deserializar la respuesta de creación
 file record CreatedIdDto(Guid Id);
 

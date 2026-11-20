@@ -8,7 +8,7 @@ using Xunit;
 
 namespace MsPacientesEvaluacion.IntegrationTests.Pacientes;
 
-// S23 (S21): fecha de creación y de modificación las fija la persistencia con el reloj
+// D8 (D7): fecha de creación y de modificación las fija la persistencia con el reloj
 // inyectado, se guardan como datetimeoffset y se devuelven en UTC-4 (America/La_Paz).
 [Collection(ApiCollection.Nombre)]
 public class AuditoriaIntegrationTests
@@ -89,7 +89,7 @@ public class AuditoriaIntegrationTests
         // Arrange
         _factory.Reloj.SetUtcNow(Alta);
         var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
-        await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", ApiHelpers.ConsultaInicial()); // T29
+        await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", ApiHelpers.ConsultaInicial());
         _factory.Reloj.SetUtcNow(Cambio);
 
         // Act

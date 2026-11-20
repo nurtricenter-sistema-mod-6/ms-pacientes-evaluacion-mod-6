@@ -13,7 +13,7 @@ using MsPacientesEvaluacion.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// S9 (A2): los command handlers viven en Application y los query handlers en Infrastructure;
+// A2: los command handlers viven en Application y los query handlers en Infrastructure;
 // MediatR escanea los dos ensamblados.
 builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(
     typeof(RegistrarPacienteCommandHandler).Assembly,
@@ -22,13 +22,13 @@ builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
 
-// S19 (D2): un cuerpo, query o valor de ruta que no se puede leer responde 400
+// D2: un cuerpo, query o valor de ruta que no se puede leer responde 400
 // {codigo, mensaje}, no un ProblemDetails.
 builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options =>
 {
     // Los 4xx sin cuerpo (404, 415...) los escribe UseStatusCodePages, no un ProblemDetails.
     options.SuppressMapClientErrors = true;
-    // S27 (D2.1): un Guid mal formado en la ruta o la query es ID_INVALIDO con el nombre del parámetro.
+    // D2.1: un Guid mal formado en la ruta o la query es ID_INVALIDO con el nombre del parámetro.
     options.InvalidModelStateResponseFactory = context =>
     {
         var claves = context.ModelState.Where(e => e.Value?.Errors.Count > 0).Select(e => e.Key).ToList();
@@ -38,7 +38,7 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options 
             return RespuestasDeError.ComoResultado(ErroresGenericos.IdInvalido(idMalFormado));
 
         // El lector JSON informa el campo como "$.campo"; se prefiere a la clave del parámetro.
-        // INC-39 (D2.1): un campo requerido que falta llega con el nombre de la propiedad C#
+        // D2.1: un campo requerido que falta llega con el nombre de la propiedad C#
         // ("Apellido"); el mensaje usa el nombre JSON en camelCase, segmento por segmento.
         var campo = claves.FirstOrDefault(c => c.StartsWith("$.", StringComparison.Ordinal))?[2..]
             ?? ComoCamelCase(claves.FirstOrDefault(c => c != "$" && !c.StartsWith('$')));
@@ -75,10 +75,10 @@ builder.Services
             NameClaimType = "name",
             ClockSkew = TimeSpan.FromSeconds(30),
         };
-        // S19: 401 y 403 también responden {codigo, mensaje}.
+        // D2.1: 401 y 403 también responden {codigo, mensaje}.
         options.Events = new JwtBearerEvents
         {
-            // S8 (REGLAS-MINIMAS, L50 #17): un token con más de un rol no tiene ninguno,
+            // S8: un token con más de un rol no tiene ninguno,
             // así todo endpoint con roles responde 403, igual que el gateway.
             OnTokenValidated = context =>
             {
@@ -99,7 +99,7 @@ builder.Services
         };
     });
 
-// S7 (S3): todo endpoint sin [Authorize]/[AllowAnonymous] exige un usuario autenticado,
+// S8: todo endpoint sin [Authorize]/[AllowAnonymous] exige un usuario autenticado,
 // para que un endpoint nuevo nunca quede abierto por olvido.
 builder.Services.AddAuthorization(options =>
     options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
@@ -111,7 +111,7 @@ builder.Services.AddAuthorization(options =>
 // da de baja al apagarse. Consul además le hace health check a GET /health cada 10s.
 builder.Services.RegisterServiceToServiceDiscovery(builder.Configuration);
 
-// S8 (H2): /health comprueba la base (SELECT a través del DbContext) y el broker.
+// H2: /health comprueba la base (SELECT a través del DbContext) y el broker.
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<PacientesDbContext>(RespuestaSalud.BaseDeDatos)
     .AddCheck<RabbitMqHealthCheck>(RespuestaSalud.Broker, timeout: TimeSpan.FromSeconds(3));
@@ -141,7 +141,7 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
-// Aplicar migraciones automáticamente al arrancar (igual que MsProduccionAlimentos.Api).
+// Aplica las migraciones al arrancar.
 // Database:MigrarAlArrancar=false solo lo usan los tests que simulan la base caída.
 if (app.Configuration.GetValue("Database:MigrarAlArrancar", true))
 {
@@ -149,10 +149,10 @@ if (app.Configuration.GetValue("Database:MigrarAlArrancar", true))
     scope.ServiceProvider.GetRequiredService<PacientesDbContext>().Database.Migrate();
 }
 
-// Primero del pipeline: traduce cualquier fallo de abajo a {codigo, mensaje} una sola vez (S19).
+// Primero del pipeline: traduce cualquier fallo de abajo a {codigo, mensaje} una sola vez (D2).
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-// S19: los errores del framework sin cuerpo (ruta inexistente, método no permitido,
+// D2.1: los errores del framework sin cuerpo (ruta inexistente, método no permitido,
 // tipo de contenido no soportado) también responden {codigo, mensaje}.
 app.UseStatusCodePages(async context =>
 {

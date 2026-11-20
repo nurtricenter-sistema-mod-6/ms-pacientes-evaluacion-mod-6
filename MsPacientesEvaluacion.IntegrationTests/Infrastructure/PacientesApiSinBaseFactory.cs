@@ -10,7 +10,7 @@ namespace MsPacientesEvaluacion.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// La API apuntando a un SQL Server inalcanzable (puerto cerrado): simula la base caída para
-/// comprobar /health (H2) y el 503 SERVICIO_NO_DISPONIBLE (S19). No migra al arrancar.
+/// comprobar /health (H2) y el 503 SERVICIO_NO_DISPONIBLE (D2.1). No migra al arrancar.
 /// </summary>
 public sealed class PacientesApiSinBaseFactory : WebApplicationFactory<Program>
 {

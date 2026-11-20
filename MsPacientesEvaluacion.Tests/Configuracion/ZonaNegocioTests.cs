@@ -2,7 +2,7 @@ using MsPacientesEvaluacion.Application.Configuration;
 
 namespace MsPacientesEvaluacion.Tests.Configuracion;
 
-// S21/S23: el "ahora" del negocio es America/La_Paz (UTC-4, sin horario de verano).
+// D7/D8: el "ahora" del negocio es America/La_Paz (UTC-4, sin horario de verano).
 public class ZonaNegocioTests
 {
     private sealed class RelojFijo(DateTimeOffset ahora) : TimeProvider

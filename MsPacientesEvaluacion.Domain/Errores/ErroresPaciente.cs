@@ -1,7 +1,7 @@
 namespace MsPacientesEvaluacion.Domain.Errores;
 
 /// <summary>
-/// Catálogo de errores de negocio del BC1 (S19). Cada código es único y estable: los
+/// Catálogo de errores de negocio del BC1 (D2). Cada código es único y estable: los
 /// consumidores (Gateway, clientes) lo leen del cuerpo {codigo, mensaje}.
 /// </summary>
 public static class ErroresPaciente
@@ -13,7 +13,7 @@ public static class ErroresPaciente
     public static DomainException EmailRequerido() => Validacion("EMAIL_REQUERIDO", "El email no puede estar vacío.");
     public static DomainException DireccionRequerida() => Validacion("DIRECCION_REQUERIDA", "La dirección no puede estar vacía.");
     public static DomainException TelefonoRequerido() => Validacion("TELEFONO_REQUERIDO", "El teléfono no puede estar vacío.");
-    // S27 (REGLAS-MINIMAS D2.1): un id vacío es el mismo caso que un id mal formado, con el nombre del campo.
+    // D2.1: un id vacío es el mismo caso que un id mal formado, con el nombre del campo.
     public static DomainException IdInvalido(string campo) => Validacion("ID_INVALIDO", $"El identificador '{campo}' no tiene un formato válido.");
     public static DomainException PesoInvalido() => Validacion("PESO_INVALIDO", "El peso debe ser mayor a cero.");
     public static DomainException AlturaInvalida() => Validacion("ALTURA_INVALIDA", "La altura debe ser mayor a cero.");
@@ -42,7 +42,7 @@ public static class ErroresPaciente
     public static DomainException ConsultaInicialRequerida() =>
         new("CONSULTA_INICIAL_REQUERIDA", "El paciente necesita una consulta inicial antes de una evaluación.", TipoError.Conflicto);
 
-    // --- No encontrado (400, S27: el 404 es solo para un path inexistente) ---
+    // --- No encontrado (400, D2: el 404 es solo para un path inexistente) ---
     public static DomainException PacienteNoEncontrado(Guid pacienteId) =>
         new("PACIENTE_NO_ENCONTRADO", $"No existe el paciente '{pacienteId}'.", TipoError.NoEncontrado);
 

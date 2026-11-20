@@ -1,8 +1,8 @@
 namespace MsPacientesEvaluacion.Api.Seguridad;
 
 /// <summary>
-/// Roles del claim "rol" que emite el API Gateway y combinaciones por endpoint (S7, matriz D8
-/// del plan de adecuación). Un endpoint nuevo sin roles queda cerrado por la FallbackPolicy.
+/// Roles del claim "rol" que emite el API Gateway y combinaciones por endpoint (S3, matriz de
+/// roles del gateway). Un endpoint nuevo sin roles queda cerrado por la FallbackPolicy.
 /// </summary>
 public static class Roles
 {

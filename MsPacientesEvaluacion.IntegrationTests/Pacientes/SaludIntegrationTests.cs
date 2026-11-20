@@ -5,7 +5,7 @@ using Xunit;
 
 namespace MsPacientesEvaluacion.IntegrationTests.Pacientes;
 
-// S8 (H2): /health comprueba la base y el broker; Consul lo consulta sin token.
+// H2: /health comprueba la base y el broker; Consul lo consulta sin token.
 [Collection(ApiCollection.Nombre)]
 public class SaludConBaseIntegrationTests
 {
@@ -22,7 +22,7 @@ public class SaludConBaseIntegrationTests
         // Act
         var response = await _factory.CreateClient().GetAsync("/health");
 
-        // Assert: H2 (S27), el mismo JSON en todos los servicios, sin descripciones.
+        // Assert: H2, el mismo JSON en todos los servicios, sin descripciones.
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(
             """{"estado":"DISPONIBLE","componentes":[{"nombre":"baseDeDatos","estado":"DISPONIBLE"},{"nombre":"broker","estado":"DISPONIBLE"}]}""",

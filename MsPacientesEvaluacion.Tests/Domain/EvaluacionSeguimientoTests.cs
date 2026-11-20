@@ -15,7 +15,7 @@ public class EvaluacionSeguimientoTests
         var ex = Assert.Throws<MsPacientesEvaluacion.Domain.Errores.DomainException>(() => EvaluacionSeguimiento.Registrar(
             new DateOnly(2026, 1, 1), 75m, MedidasValidas(), "Observacion", NivelAdherencia.Alta, Guid.Empty));
 
-        // Assert: T29 (D6), un plan vacío nunca se guarda; es un id inválido (S27, D2.1).
+        // Assert: I11 (D6), un plan vacío nunca se guarda; es un id inválido (D2.1).
         Assert.Equal("ID_INVALIDO", ex.Codigo);
         Assert.Equal("El identificador 'planId' no tiene un formato válido.", ex.Message);
     }

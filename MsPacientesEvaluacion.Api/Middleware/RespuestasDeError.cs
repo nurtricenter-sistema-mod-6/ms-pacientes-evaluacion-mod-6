@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace MsPacientesEvaluacion.Api.Middleware;
 
-// S19 (D2): el único que escribe el cuerpo de error {codigo, mensaje}.
+// D2: el único que escribe el cuerpo de error {codigo, mensaje}.
 public static class RespuestasDeError
 {
     private static readonly JsonSerializerOptions SerializerOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };

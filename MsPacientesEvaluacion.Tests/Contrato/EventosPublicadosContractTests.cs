@@ -4,8 +4,8 @@ using MsPacientesEvaluacion.Infrastructure.Messaging;
 
 namespace MsPacientesEvaluacion.Tests.Contrato;
 
-// K4 (INC-18): cada evento publicado se serializa como lo hace el outbox (JsonEventos) y se
-// compara con los campos del catálogo (ESTADO-IMPLEMENTACION.md §5), en camelCase (M7).
+// K4: cada evento publicado se serializa como lo hace el outbox (JsonEventos) y se
+// compara con los campos del catálogo de eventos del sistema, en camelCase (M7).
 public class EventosPublicadosContractTests
 {
     private static JsonElement Serializar(object evento) =>

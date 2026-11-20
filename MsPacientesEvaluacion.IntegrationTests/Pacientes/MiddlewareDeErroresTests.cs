@@ -7,7 +7,7 @@ using Xunit;
 
 namespace MsPacientesEvaluacion.IntegrationTests.Pacientes;
 
-// S27 (REGLAS-MINIMAS D2.1): los casos genéricos que el cliente no puede provocar por HTTP
+// D2.1: los casos genéricos que el cliente no puede provocar por HTTP
 // en el TestServer (límite de Kestrel, carrera de concurrencia, base caída) se prueban sobre
 // el middleware: mismo código y mismo mensaje del catálogo común que en los demás servicios.
 [Trait("Capa", "Unit")]

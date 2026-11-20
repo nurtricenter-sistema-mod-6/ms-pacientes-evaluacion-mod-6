@@ -13,7 +13,7 @@ public class RegistrarEvaluacionCommandHandlerTests
     {
         var contacto = DatosContacto.Crear("carlos@test.com", "Av. 5", "555-7777");
         var paciente = Paciente.Registrar("Carlos", "Mendoza", new DateOnly(1990, 3, 15), contacto, Guid.NewGuid());
-        // T29: la evaluación de seguimiento exige la consulta inicial.
+        // I10: la evaluación de seguimiento exige la consulta inicial.
         paciente.RegistrarConsultaInicial(new DateOnly(2026, 11, 2), 80m, 1.75m,
             MsPacientesEvaluacion.Domain.Entities.Anamnesis.Registrar("Dieta variada", "Sin antecedentes", ""));
         return paciente;
@@ -56,7 +56,7 @@ public class RegistrarEvaluacionCommandHandlerTests
     [InlineData("")]
     public async Task Handle_AdherenciaInvalida_LanzaArgumentExceptionSinGuardarNiPublicar(string adherencia)
     {
-        // Arrange — REGLAS-MINIMAS D2: an undefined value must be a 400, never a persisted value
+        // Arrange — D2: an undefined value must be a 400, never a persisted value
         var repoMock = new Mock<IPacienteRepository>();
         repoMock.Setup(r => r.ObtenerPorId(It.IsAny<PacienteId>())).ReturnsAsync(CrearPaciente());
         var uowMock = new Mock<IUnitOfWork>();

@@ -7,7 +7,7 @@ using MsPacientesEvaluacion.Infrastructure.Persistence;
 
 namespace MsPacientesEvaluacion.Infrastructure.Queries;
 
-// S9 (A2): el handler de lectura vive en Infrastructure; Application solo declara la query.
+// A2: el handler de lectura vive en Infrastructure; Application solo declara la query.
 public sealed class ListarPacientesQueryHandler : IRequestHandler<ListarPacientesQuery, List<PacienteDto>>
 {
     private readonly PacientesDbContext _context;
@@ -31,7 +31,7 @@ public sealed class ListarPacientesQueryHandler : IRequestHandler<ListarPaciente
                 EF.Property<DateTimeOffset>(p, Auditoria.Modificacion)))
             .ToListAsync(cancellationToken);
 
-        // S23: las fechas se devuelven en UTC-4 (America/La_Paz).
+        // D8: las fechas se devuelven en UTC-4 (America/La_Paz).
         return pacientes
             .Select(p => p with { FechaCreacion = ZonaNegocio.EnZona(p.FechaCreacion), FechaModificacion = ZonaNegocio.EnZona(p.FechaModificacion) })
             .ToList();

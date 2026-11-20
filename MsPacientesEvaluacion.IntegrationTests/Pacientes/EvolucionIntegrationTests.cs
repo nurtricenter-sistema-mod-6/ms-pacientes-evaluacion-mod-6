@@ -6,7 +6,7 @@ using Xunit;
 
 namespace MsPacientesEvaluacion.IntegrationTests.Pacientes;
 
-// S14: GET /api/pacientes/{id}/evolucion — consulta inicial y evaluaciones ordenadas por
+// GET /api/pacientes/{id}/evolucion — consulta inicial y evaluaciones ordenadas por
 // fecha con su tendencia; roles admin, nutricionista y paciente (solo la propia, S4).
 [Collection(ApiCollection.Nombre)]
 public class EvolucionIntegrationTests

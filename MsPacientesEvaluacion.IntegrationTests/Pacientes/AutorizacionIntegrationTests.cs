@@ -5,7 +5,7 @@ using Xunit;
 
 namespace MsPacientesEvaluacion.IntegrationTests.Pacientes;
 
-// S7 (S3) y S4: cada endpoint declara sus roles (matriz D8 del plan) y, con rol paciente,
+// S3 y S4: cada endpoint declara sus roles (matriz de roles del gateway) y, con rol paciente,
 // el recurso tiene que ser suyo según el claim paciente_id.
 [Collection(ApiCollection.Nombre)]
 public class AutorizacionIntegrationTests
@@ -36,7 +36,7 @@ public class AutorizacionIntegrationTests
     [Fact]
     public async Task ListarPacientes_ConTokenDeVariosRoles_Retorna403AunqueUnoSeaAdmin()
     {
-        // Arrange: S8 (REGLAS-MINIMAS, L50 #17), un token con más de un rol no tiene ninguno.
+        // Arrange: S8, un token con más de un rol no tiene ninguno.
         var cliente = _factory.CreateClient();
         cliente.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
             "Bearer", TokenDePrueba.Generar(new[] { "paciente", "admin" }));
@@ -65,7 +65,7 @@ public class AutorizacionIntegrationTests
         // Act
         var response = await _factory.ClienteCon("cocina").GetAsync("/api/pacientes");
 
-        // Assert: S27 (D2.1), el mismo mensaje del catálogo común en todos los servicios.
+        // Assert: D2.1, el mismo mensaje del catálogo común en todos los servicios.
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal(("ACCESO_DENEGADO", "No tiene permiso para realizar esta operación."), await ApiHelpers.LeerErrorAsync(response));
     }
@@ -134,7 +134,7 @@ public class AutorizacionIntegrationTests
     {
         // Arrange
         var pacienteId = await ApiHelpers.CrearPacienteAsync(_admin);
-        await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", ApiHelpers.ConsultaInicial()); // T29
+        await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", ApiHelpers.ConsultaInicial());
 
         // Act
         var response = await _factory.ClienteCon("nutricionista")
@@ -241,7 +241,7 @@ public class AutorizacionIntegrationTests
         // Act
         var response = await _factory.ClienteCon("paciente", otroPacienteId.ToString()).GetAsync($"/api/pacientes/{pacienteId}");
 
-        // Assert: un recurso ajeno es el mismo caso que un rol insuficiente (S26 #17, S27).
+        // Assert: un recurso ajeno es el mismo caso que un rol insuficiente (D2.1).
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal(("ACCESO_DENEGADO", "No tiene permiso para realizar esta operación."), await ApiHelpers.LeerErrorAsync(response));
     }

@@ -4,9 +4,9 @@ using MsPacientesEvaluacion.Application.Configuration;
 
 namespace MsPacientesEvaluacion.Infrastructure.Persistence;
 
-// S23: FechaCreacion y FechaModificacion de todo lo que se crea o se modifica (Paciente,
+// D8: FechaCreacion y FechaModificacion de todo lo que se crea o se modifica (Paciente,
 // ConsultaInicial, EvaluacionSeguimiento). Son propiedades sombra datetimeoffset que fija la
-// capa de persistencia con el reloj inyectado (S21), en la hora de La Paz (-04:00). Un cambio
+// capa de persistencia con el reloj inyectado (D7), en la hora de La Paz (-04:00). Un cambio
 // en una entidad hija (owned) también actualiza la FechaModificacion de su raíz.
 internal static class Auditoria
 {

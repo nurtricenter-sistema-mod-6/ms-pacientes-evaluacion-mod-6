@@ -14,7 +14,7 @@ using MsPacientesEvaluacion.Application.Queries.ObtenerPacientePorId;
 
 namespace MsPacientesEvaluacion.Api.Controllers;
 
-// S7 (S3): cada acción declara sus roles (matriz D8). S4: con rol paciente solo se leen
+// S3: cada acción declara sus roles (matriz de roles del gateway). S4: con rol paciente solo se leen
 // los datos propios (claim paciente_id).
 [ApiController]
 [Route("api/pacientes")]
@@ -55,7 +55,7 @@ public class PacientesController : ControllerBase
         return Ok(paciente);
     }
 
-    // S14: seguimiento de la evolución de las mediciones; el paciente solo ve la suya (S4).
+    // Evolución de las mediciones; el paciente solo ve la suya (S4).
     [HttpGet("{id}/evolucion")]
     [Authorize(Roles = Roles.ClinicosYPaciente)]
     public async Task<IActionResult> ObtenerEvolucion(Guid id)
@@ -118,10 +118,10 @@ public class PacientesController : ControllerBase
         return await PacienteComoSuGet(id);
     }
 
-    // A5 (S27): una creación o un comando responden 200 con el paciente como lo devuelve su GET.
+    // A5: una creación o un comando responden 200 con el paciente como lo devuelve su GET.
     private async Task<IActionResult> PacienteComoSuGet(Guid id) =>
         Ok(await _mediator.Send(new ObtenerPacientePorIdQuery(id)));
 
-    // S27: un recurso ajeno es el mismo caso que un rol insuficiente (mismo código y mensaje).
+    // D2.1: un recurso ajeno es el mismo caso que un rol insuficiente (mismo código y mensaje).
     private static ObjectResult RecursoAjeno() => RespuestasDeError.ComoResultado(ErroresGenericos.AccesoDenegado);
 }

@@ -30,7 +30,7 @@ public sealed class EfOutboxWriter : IIntegrationEventOutbox
             Tipo = integrationEvent.GetType().Name,
             RoutingKey = routingKey,
             Payload = JsonSerializer.Serialize(integrationEvent, integrationEvent.GetType(), JsonEventos.Opciones),
-            OcurridoEn = _reloj.GetUtcNow().UtcDateTime, // S21: instante del reloj inyectado, en UTC
+            OcurridoEn = _reloj.GetUtcNow().UtcDateTime, // D7: instante del reloj inyectado, en UTC
             ProcesadoEn = null,
         };
 

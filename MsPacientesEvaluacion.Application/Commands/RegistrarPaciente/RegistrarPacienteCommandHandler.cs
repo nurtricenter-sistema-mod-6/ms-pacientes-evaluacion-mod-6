@@ -39,13 +39,9 @@ public class RegistrarPacienteCommandHandler : IRequestHandler<RegistrarPaciente
 
         await _repository.Agregar(paciente);
 
-        // Patrón Transactional Outbox: el evento de integración se encola en el mismo
-        // DbContext que el aggregate, así que se persiste atómicamente junto con el
-        // paciente en el GuardarCambios() de abajo. Si el guardado falla, el evento
-        // tampoco se encola (no hay publicación "fantasma"); si el guardado tiene éxito,
-        // el evento queda garantizado en la tabla OutboxMessages aunque el proceso se
-        // caiga antes de llegar a publicarlo a RabbitMQ (lo hace, aparte, el
-        // OutboxPublisherBackgroundService).
+        // Outbox (M4): el evento se encola en el mismo DbContext que el paciente y se confirma
+        // en el mismo GuardarCambios; si el guardado falla, no queda evento "fantasma".
+        // Lo publica después OutboxPublisherBackgroundService.
         foreach (var evento in paciente.EventosOcurridos)
         {
             if (evento is PacienteRegistrado pacienteRegistrado)
@@ -55,7 +51,7 @@ public class RegistrarPacienteCommandHandler : IRequestHandler<RegistrarPaciente
                     pacienteRegistrado.Nombre,
                     paciente.NroIdentificacion ?? string.Empty,
                     new ContactoPaciente(paciente.Contacto.Telefono, paciente.Contacto.Email, paciente.Contacto.Direccion),
-                    _reloj.GetUtcNow().UtcDateTime); // S21: instante del reloj inyectado, en UTC
+                    _reloj.GetUtcNow().UtcDateTime); // D7: instante del reloj inyectado, en UTC
 
                 _outbox.Enqueuear("paciente.registrado", integrationEvent);
             }

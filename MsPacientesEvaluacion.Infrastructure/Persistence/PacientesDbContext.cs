@@ -20,7 +20,7 @@ public class PacientesDbContext : DbContext
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<EventoProcesado> EventosProcesados => Set<EventoProcesado>();
 
-    // S23: las fechas de auditoría las fija la persistencia, nunca el handler.
+    // D8: las fechas de auditoría las fija la persistencia, nunca el handler.
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         Auditoria.Aplicar(ChangeTracker, _reloj);
@@ -60,7 +60,7 @@ public class PacientesDbContext : DbContext
                 .HasConversion(e => e.ToString(), s => Enum.Parse<EstadoPaciente>(s))
                 .HasMaxLength(20);
 
-            // S23: auditoría de la raíz; las filas existentes se completan con el valor por defecto.
+            // D8: auditoría de la raíz; las filas existentes se completan con el valor por defecto.
             entity.Property<DateTimeOffset>(Auditoria.Creacion).HasDefaultValueSql(Auditoria.ValorPorDefectoSql).IsRequired();
             entity.Property<DateTimeOffset>(Auditoria.Modificacion).HasDefaultValueSql(Auditoria.ValorPorDefectoSql).IsRequired();
 
@@ -85,7 +85,7 @@ public class PacientesDbContext : DbContext
                     .HasColumnName("ConsultaInicial_Altura")
                     .HasPrecision(5, 2);
 
-                // S23: la consulta es opcional y comparte la tabla Pacientes: columnas nulas sin
+                // D8: la consulta es opcional y comparte la tabla Pacientes: columnas nulas sin
                 // valor por defecto (la migración completa solo las filas que tienen consulta).
                 consulta.Property<DateTimeOffset>(Auditoria.Creacion).HasColumnName("ConsultaInicial_FechaCreacion");
                 consulta.Property<DateTimeOffset>(Auditoria.Modificacion).HasColumnName("ConsultaInicial_FechaModificacion");
@@ -144,7 +144,6 @@ public class PacientesDbContext : DbContext
                 });
             });
 
-            // Backing field para colección privada _evaluaciones
             entity.Navigation(p => p.Evaluaciones)
                 .HasField("_evaluaciones")
                 .UsePropertyAccessMode(PropertyAccessMode.Field);

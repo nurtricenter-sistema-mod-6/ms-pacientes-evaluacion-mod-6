@@ -51,7 +51,7 @@ namespace MsPacientesEvaluacion.Infrastructure.Migrations
                 nullable: false,
                 defaultValueSql: "SWITCHOFFSET(SYSDATETIMEOFFSET(), '-04:00')");
 
-            // S23: migración aditiva. Las columnas de la raíz y de las evaluaciones se completan
+            // D8: migración aditiva. Las columnas de la raíz y de las evaluaciones se completan
             // con su valor por defecto; las de la consulta inicial (opcional, misma tabla) solo en
             // las filas que ya tienen consulta, para no inventar una consulta inexistente.
             migrationBuilder.Sql(

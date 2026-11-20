@@ -7,11 +7,11 @@ using RabbitMQ.Client.Exceptions;
 
 namespace MsPacientesEvaluacion.Api.Middleware;
 
-// S19 (D2): el único punto donde una excepción se vuelve un error HTTP. Ninguna entrada del
+// D2: el único punto donde una excepción se vuelve un error HTTP. Ninguna entrada del
 // cliente produce un 500 y todo error responde {codigo, mensaje}.
-// Los casos genéricos usan el catálogo común (S27, REGLAS-MINIMAS §2.2 D2.1).
+// Los casos genéricos usan el catálogo común (D2.1).
 // - DomainException: su TipoError decide el estado (Validacion 400, Conflicto 409, NoEncontrado 400:
-//   S27, el 404 queda solo para un path inexistente).
+//   el 404 queda solo para un path inexistente).
 // - Cuerpo demasiado grande (Kestrel o límite de formulario): 413.
 // - ArgumentException o FormatException: 400 VALOR_INVALIDO, sin el texto de la excepción.
 // - DbUpdateConcurrencyException: 409 CONFLICTO_DE_CONCURRENCIA; índice único o FK: 409 CONFLICTO_DE_DATOS.
@@ -124,7 +124,7 @@ public sealed class ExceptionHandlingMiddleware
     private static int MapearHttpStatus(TipoError tipo) => tipo switch
     {
         TipoError.Conflicto => StatusCodes.Status409Conflict,
-        TipoError.NoEncontrado => StatusCodes.Status400BadRequest, // S27: el 404 es solo para un path inexistente
+        TipoError.NoEncontrado => StatusCodes.Status400BadRequest, // D2: el 404 es solo para un path inexistente
         _ => StatusCodes.Status400BadRequest,
     };
 

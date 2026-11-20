@@ -9,7 +9,7 @@ using Xunit;
 
 namespace MsPacientesEvaluacion.IntegrationTests.Pacientes;
 
-// T29 (M3, M5, M6, K4): el inbox contra la base real. Un mensaje reentregado con el mismo
+// M3, M5, M6, K4: el inbox contra la base real. Un mensaje reentregado con el mismo
 // MessageId se procesa una sola vez, y un payload que viola el contrato no deja fila.
 [Collection(ApiCollection.Nombre)]
 public class InboxIntegrationTests

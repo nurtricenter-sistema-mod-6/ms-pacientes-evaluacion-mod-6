@@ -4,7 +4,7 @@ namespace MsPacientesEvaluacion.Domain.Events;
 
 /// <summary>
 /// Evento de dominio del alta de un paciente. No lleva instante: el dominio no lee el reloj
-/// (S21); el handler toma la fecha de registro del TimeProvider inyectado.
+/// (D7); el handler toma la fecha de registro del TimeProvider inyectado.
 /// </summary>
 public sealed record PacienteRegistrado(
     PacienteId PacienteId,

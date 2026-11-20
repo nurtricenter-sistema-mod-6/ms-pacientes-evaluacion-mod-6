@@ -21,7 +21,7 @@ public class PacienteTests
         var ex = Assert.Throws<DomainException>(() =>
             Paciente.Registrar("Ana", "López", new DateOnly(1990, 5, 15), ContactoValido(), Guid.Empty));
 
-        // Assert: S27 (D2.1), un id vacío es ID_INVALIDO con el nombre del campo.
+        // Assert: D2.1, un id vacío es ID_INVALIDO con el nombre del campo.
         Assert.Equal("ID_INVALIDO", ex.Codigo);
         Assert.Equal("El identificador 'nutricionistaId' no tiene un formato válido.", ex.Message);
     }
@@ -173,7 +173,7 @@ public class PacienteTests
         // Act
         var ex = Assert.Throws<DomainException>(() => RegistrarEvaluacionDePrueba(paciente));
 
-        // Assert: T29, el caso de estudio pone la consulta inicial antes de la evaluación de seguimiento.
+        // Assert: I10, el caso de estudio pone la consulta inicial antes de la evaluación de seguimiento.
         Assert.Equal("CONSULTA_INICIAL_REQUERIDA", ex.Codigo);
         Assert.Equal(TipoError.Conflicto, ex.Tipo);
         Assert.Empty(paciente.Evaluaciones);

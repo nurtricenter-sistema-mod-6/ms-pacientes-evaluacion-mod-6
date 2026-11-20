@@ -5,7 +5,7 @@ using Xunit;
 
 namespace MsPacientesEvaluacion.IntegrationTests.Pacientes;
 
-// A5 (REGLAS-MINIMAS, S27): todo éxito es 200 con cuerpo JSON. Una creación o un comando
+// A5: todo éxito es 200 con cuerpo JSON. Una creación o un comando
 // devuelven el recurso exactamente como lo devuelve su GET.
 [Collection(ApiCollection.Nombre)]
 public class RespuestasIntegrationTests

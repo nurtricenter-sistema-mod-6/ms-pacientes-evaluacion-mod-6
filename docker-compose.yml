@@ -1,8 +1,7 @@
 # ms-pacientes-evaluacion (BC1: Pacientes + Evaluación y Seguimiento) con su propia base SQL Server.
-# Requiere la infraestructura del grupo (Consul, RabbitMQ, API Gateway) en la red nurtricenter_net:
-#   cd ../../ms-api-gateway && docker compose up -d --build
+# Requiere la infraestructura del grupo (Consul, RabbitMQ, API Gateway) en la red externa
+# nurtricenter_net, que levanta el compose del repositorio ms-api-gateway.
 # Luego:  docker compose up -d --build
-# El sistema completo se levanta desde ms-api-gateway/docker-compose.sistema.yml.
 name: ms-pacientes-evaluacion
 
 services:

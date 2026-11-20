@@ -72,7 +72,7 @@ public class Paciente
         string? observaciones, NivelAdherencia adherencia, Guid planId)
     {
         ExigirActivo();
-        // T29 (caso de estudio): la evaluación de seguimiento parte de la consulta inicial.
+        // I10 (caso de estudio): la evaluación de seguimiento parte de la consulta inicial.
         if (ConsultaInicial is null)
             throw ErroresPaciente.ConsultaInicialRequerida();
 
@@ -95,7 +95,7 @@ public class Paciente
         Estado = EstadoPaciente.Inactivo;
     }
 
-    // T29: un paciente inactivo no admite consultas, evaluaciones ni cambio de nutricionista.
+    // I9: un paciente inactivo no admite consultas, evaluaciones ni cambio de nutricionista.
     private void ExigirActivo()
     {
         if (Estado == EstadoPaciente.Inactivo)
@@ -103,7 +103,7 @@ public class Paciente
     }
 
     /// <summary>
-    /// S14: evolución de las mediciones del paciente. Las evaluaciones se ordenan por fecha y
+    /// I15: evolución de las mediciones del paciente. Las evaluaciones se ordenan por fecha y
     /// cada una se compara con la anterior (<see cref="EvaluacionSeguimiento.CompararConAnterior"/>);
     /// la primera no tiene tendencia.
     /// </summary>

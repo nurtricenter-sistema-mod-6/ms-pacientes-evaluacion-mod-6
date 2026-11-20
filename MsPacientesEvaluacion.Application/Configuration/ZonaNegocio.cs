@@ -1,8 +1,8 @@
 namespace MsPacientesEvaluacion.Application.Configuration;
 
-// S21: el "ahora" del negocio se calcula en America/La_Paz con un reloj inyectable
+// D7: el "ahora" del negocio se calcula en America/La_Paz con un reloj inyectable
 // (TimeProvider), nunca con DateTime.Now ni DateTime.UtcNow.
-// S23: las fechas de auditoría se guardan y se devuelven en esta misma zona (UTC-4).
+// D8: las fechas de auditoría se guardan y se devuelven en esta misma zona (UTC-4).
 public static class ZonaNegocio
 {
     public const string IdZona = "America/La_Paz";

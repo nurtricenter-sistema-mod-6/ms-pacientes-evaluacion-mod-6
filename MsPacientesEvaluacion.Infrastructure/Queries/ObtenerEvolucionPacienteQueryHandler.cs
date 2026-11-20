@@ -9,8 +9,8 @@ using MsPacientesEvaluacion.Infrastructure.Persistence;
 
 namespace MsPacientesEvaluacion.Infrastructure.Queries;
 
-// S14: la tendencia la calcula el dominio (Paciente.EvolucionDeMediciones); el handler solo
-// lee el agregado sin seguimiento y le agrega las fechas de auditoría (S23, UTC-4).
+// La tendencia la calcula el dominio (Paciente.EvolucionDeMediciones); el handler solo
+// lee el agregado sin seguimiento y le agrega las fechas de auditoría (D8, UTC-4).
 public sealed class ObtenerEvolucionPacienteQueryHandler : IRequestHandler<ObtenerEvolucionPacienteQuery, EvolucionPacienteDto>
 {
     private readonly PacientesDbContext _context;

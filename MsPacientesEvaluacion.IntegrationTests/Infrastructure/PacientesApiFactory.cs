@@ -19,7 +19,7 @@ namespace MsPacientesEvaluacion.IntegrationTests.Infrastructure;
 /// </summary>
 public sealed class PacientesApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    // S21/S23: instante fijo (10:30 en La Paz) para las fechas de auditoría.
+    // D7/D8: instante fijo (10:30 en La Paz) para las fechas de auditoría.
     public static readonly DateTimeOffset InstanteFijo = new(2026, 11, 12, 14, 30, 0, TimeSpan.Zero);
 
     private readonly MsSqlContainer _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
@@ -70,7 +70,7 @@ public sealed class ApiCollection : ICollectionFixture<PacientesApiFactory>
     public const string Nombre = "api-pacientes";
 }
 
-/// <summary>Reloj fijo y modificable (adelante o atrás), compartido por la app y los tests (S21).</summary>
+/// <summary>Reloj fijo y modificable (adelante o atrás), compartido por la app y los tests (D7).</summary>
 public sealed class RelojFijo : TimeProvider
 {
     private DateTimeOffset _ahora;

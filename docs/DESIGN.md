@@ -1,7 +1,7 @@
 # ms-pacientes-evaluacion — Diseño
 
 BC1 · Pacientes y evaluación · .NET 8, EF Core 8, MediatR 12.5.0, SQL Server 2022, RabbitMQ.Client, Consul · puerto host 5144 (8080 en el contenedor)
-Verificado contra el código en el commit `7ae0173` (rama `feat/plan-adecuacion`). Si este documento y el código se contradicen, manda el código (G3).
+Si este documento y el código se contradicen, manda el código (G3): se corrige uno de los dos.
 
 ## Índice
 
@@ -27,7 +27,7 @@ Verificado contra el código en el commit `7ae0173` (rama `feat/plan-adecuacion`
 20. [Fuera de alcance](#20-fuera-de-alcance)
 21. [Integración del Módulo 5](#21-integración-del-módulo-5)
 
-Documentos de la raíz que rigen este servicio: [`../../../CLAUDE.md`](../../../CLAUDE.md), [`../../../REGLAS-MINIMAS.md`](../../../REGLAS-MINIMAS.md), [`../../../ESTADO-IMPLEMENTACION.md`](../../../ESTADO-IMPLEMENTACION.md) (§5 catálogo de eventos) y [`../../../CASO-DE-ESTUDIO.md`](../../../CASO-DE-ESTUDIO.md). El `README.md` del servicio ([`../README.md`](../README.md)) resume endpoints y roles.
+Las reglas comunes del sistema (G, A, D, M, S, H, K) y las reglas de trabajo están en [`../CLAUDE.md`](../CLAUDE.md). El [`../README.md`](../README.md) resume endpoints y roles.
 
 ---
 
@@ -43,7 +43,7 @@ No decide nada de contratos, planes, producción ni entrega.
 
 | Aspecto | Valor |
 |---|---|
-| Contexto | BC1 (numeración de la tabla de [`../../../CLAUDE.md`](../../../CLAUDE.md) §2, K1) |
+| Contexto | BC1 (numeración común del sistema: BC1 pacientes, BC2 plan nutricional, BC3 contratos, BC4 catering, BC5 producción, BC6 logística) |
 | Rol en el context map | Proveedor aguas arriba de `paciente.registrado` y `evaluacion.registrada`. Consumidor solo-log de siete eventos de otros contextos |
 | Aguas abajo | contratos (réplica del paciente y facturación de controles), produccion (solo log) |
 | Aguas arriba | produccion, contratos, logistica y catering, solo con eventos informativos |
@@ -81,7 +81,7 @@ No decide nada de contratos, planes, producción ni entrega.
 | CU5 | admin o nutricionista | registrar una evaluación de seguimiento | `POST /api/pacientes/{id}/evaluaciones` |
 | CU6 | admin | asignar otro nutricionista | `POST /api/pacientes/{id}/asignar-nutricionista` |
 | CU7 | admin | desactivar un paciente | `POST /api/pacientes/{id}/desactivar` |
-| CU8 | admin, nutricionista o paciente | ver la evolución de las mediciones (S14; el paciente, solo la suya) | `GET /api/pacientes/{id}/evolucion` |
+| CU8 | admin, nutricionista o paciente | ver la evolución de las mediciones (el paciente, solo la suya, S4) | `GET /api/pacientes/{id}/evolucion` |
 | CU9 | admin | consultar los últimos eventos recibidos (apoyo a la demo) | `GET /api/integracion/eventos-recibidos` |
 
 ## 5. Modelo de dominio
@@ -205,7 +205,7 @@ Los ids tipados (`PacienteId`, `ConsultaId`, `EvaluacionId`, `AnamnesisId`) son 
 | `EvaluacionSeguimiento` | Entidad hija (0..n) | Colección privada `_evaluaciones` expuesta como `IReadOnlyList` (`AsReadOnly()`); solo se agrega con `RegistrarEvaluacion`. EF la mapea por el campo (`HasField("_evaluaciones")`) |
 | `DatosContacto`, `Medidas` | Objetos de valor (`record`) | Se crean con `Crear`, que valida |
 | `PacienteId`, `ConsultaId`, `EvaluacionId`, `AnamnesisId` | Ids tipados (`readonly record struct`) | `De(Guid.Empty)` lanza `ID_INVALIDO` con el nombre del campo (D6) |
-| `SeguimientoEvaluacion` | Registro de lectura (S14) | Una evaluación con su tendencia |
+| `SeguimientoEvaluacion` | Registro de lectura | Una evaluación con su tendencia |
 | `EstadoPaciente` | Enum | `Activo`, `EnEvaluacion`, `Inactivo` (se guarda como texto) |
 | `NivelAdherencia` | Enum | `Alta`, `Media`, `Baja` (se guarda como texto) |
 
@@ -213,7 +213,7 @@ Los ids tipados (`PacienteId`, `ConsultaId`, `EvaluacionId`, `AnamnesisId`) son 
 
 ## 6. Invariantes
 
-Cada una lanza `DomainException(codigo, mensaje, TipoError)` con el código de §13. Los códigos citados son los del catálogo de [`../../../REGLAS-MINIMAS.md`](../../../REGLAS-MINIMAS.md) y del plan; las reglas de negocio vienen del texto de [`../../../CASO-DE-ESTUDIO.md`](../../../CASO-DE-ESTUDIO.md), que no numera sus reglas.
+Cada una lanza `DomainException(codigo, mensaje, TipoError)` con el código de §13. Las reglas de negocio vienen del texto del caso de estudio, que no numera sus reglas; las reglas comunes citadas (D6, D2.1, D8) son las de `CLAUDE.md`.
 
 | Código | Regla | Caso de estudio | Dónde se aplica |
 |---|---|---|---|
@@ -225,15 +225,15 @@ Cada una lanza `DomainException(codigo, mensaje, TipoError)` con el código de �
 | I6 | Registrar la consulta inicial pasa el estado a `EnEvaluacion` | Consulta inicial | `Paciente.RegistrarConsultaInicial` |
 | I7 | Peso y altura de la consulta deben ser mayores a cero; la anamnesis es obligatoria | Medición inicial | `Domain/Entities/ConsultaInicial.cs` |
 | I8 | La anamnesis exige hábitos alimenticios y antecedentes clínicos no vacíos | Entrevista inicial | `Domain/Entities/Anamnesis.cs` |
-| I9 | Un paciente inactivo no admite consulta inicial, evaluaciones ni cambio de nutricionista (T29) | Ciclo del paciente | `Paciente.ExigirActivo` |
-| I10 | La evaluación de seguimiento parte de la consulta inicial: sin ella, `CONSULTA_INICIAL_REQUERIDA` (T29) | «Evaluaciones periódicas» posteriores a la consulta | `Paciente.RegistrarEvaluacion` |
-| I11 | Peso de la evaluación mayor a cero, medidas obligatorias, `planId` distinto de `Guid.Empty` (D6, T29) | Evaluaciones de control | `Domain/Entities/EvaluacionSeguimiento.cs` |
+| I9 | Un paciente inactivo no admite consulta inicial, evaluaciones ni cambio de nutricionista | Ciclo del paciente | `Paciente.ExigirActivo` |
+| I10 | La evaluación de seguimiento parte de la consulta inicial: sin ella, `CONSULTA_INICIAL_REQUERIDA` | «Evaluaciones periódicas» posteriores a la consulta | `Paciente.RegistrarEvaluacion` |
+| I11 | Peso de la evaluación mayor a cero, medidas obligatorias, `planId` distinto de `Guid.Empty` (D6) | Evaluaciones de control | `Domain/Entities/EvaluacionSeguimiento.cs` |
 | I12 | Cintura, cadera e IMC deben ser mayores a cero | Mediciones de control | `Domain/ValueObjects/Medidas.cs` |
 | I13 | La adherencia debe ser uno de `Alta`, `Media`, `Baja`; un número como `"99"` no vale aunque `Enum.TryParse` lo acepte | Seguimiento | `Application/Commands/RegistrarEvaluacion/RegistrarEvaluacionCommandHandler.cs` (`Enum.TryParse` más `Enum.IsDefined`) |
 | I14 | Desactivar un paciente ya inactivo es un conflicto | Ciclo del paciente | `Paciente.Desactivar` |
-| I15 | La tendencia de una evaluación compara su peso con el de la anterior ordenada por fecha; la primera no tiene tendencia | «Medir la evolución del paciente» (S14) | `Paciente.EvolucionDeMediciones`, `EvaluacionSeguimiento.CompararConAnterior` |
-| I16 | Un id vacío o mal formado es `ID_INVALIDO` con el nombre del campo, no un 404 (S27) | — | `Domain/ValueObjects/PacienteId.cs`, `Api/Program.cs` (`InvalidModelStateResponseFactory`) |
-| I17 | La fecha de creación y modificación las fija la persistencia, nunca el handler (S23) | — | `Infrastructure/Persistence/Auditoria.cs` |
+| I15 | La tendencia de una evaluación compara su peso con el de la anterior ordenada por fecha; la primera no tiene tendencia | «Medir la evolución del paciente» | `Paciente.EvolucionDeMediciones`, `EvaluacionSeguimiento.CompararConAnterior` |
+| I16 | Un id vacío o mal formado es `ID_INVALIDO` con el nombre del campo, no un 404 (D2.1) | — | `Domain/ValueObjects/PacienteId.cs`, `Api/Program.cs` (`InvalidModelStateResponseFactory`) |
+| I17 | La fecha de creación y modificación las fija la persistencia, nunca el handler (D8) | — | `Infrastructure/Persistence/Auditoria.cs` |
 
 ## 7. Máquinas de estado
 
@@ -258,13 +258,13 @@ stateDiagram-v2
 |---|---|---|
 | `PacienteRegistrado(PacienteId, Nombre)` | `Paciente.Registrar` | El handler lo traduce al evento de integración `paciente.registrado` y limpia la lista (`LimpiarEventos`) |
 
-El dominio no lleva instante: no lee el reloj (S21). La fecha de registro la toma el handler del `TimeProvider`.
+El dominio no lleva instante: no lee el reloj (D7). La fecha de registro la toma el handler del `TimeProvider`.
 
 No hay despachador de eventos de dominio: el handler de `RegistrarPaciente` recorre `EventosOcurridos` y encola en el Outbox. `evaluacion.registrada` no sale de un evento de dominio: lo encola directamente el handler de `RegistrarEvaluacion`.
 
 ## 9. Integración con otros contextos
 
-Catálogo completo en [`../../../ESTADO-IMPLEMENTACION.md`](../../../ESTADO-IMPLEMENTACION.md) §5. Aquí solo lo que hace este servicio.
+Los contratos de integración son comunes a todo el sistema y se cambian en este orden: catálogo de eventos, productor, consumidores (G2). Aquí solo lo que hace este servicio.
 
 ### Publicados
 
@@ -298,7 +298,7 @@ Cada uno lo atiende un `BitacoraEventoManejador` registrado en `Infrastructure/D
 
 ## 10. Diseño CQRS
 
-MediatR 12.5.0. `Program.cs` escanea dos ensamblados: Application (comandos) e Infrastructure (consultas), para que Application no use el ORM (A2, S9).
+MediatR 12.5.0. `Program.cs` escanea dos ensamblados: Application (comandos) e Infrastructure (consultas), para que Application no use el ORM (A2).
 
 | Tipo | Nombre | Resultado | Handler vive en |
 |---|---|---|---|
@@ -335,14 +335,14 @@ Autenticación por defecto (S2, S8): `FallbackPolicy` que exige usuario autentic
 | GET | `/api/integracion/eventos-recibidos?cantidad=1..200` | admin | `ReceivedIntegrationEvent[]` (`cantidad` por defecto 20) | 400 `CANTIDAD_DE_EVENTOS_INVALIDA` |
 | GET | `/health` | anónimo | Ver abajo | — |
 
-**Escrituras (A5, S27).** Las cinco escrituras responden **200 con el paciente** tal como lo devuelve `GET /api/pacientes/{id}` (`PacienteComoSuGet`): nunca 201 ni 204.
+**Escrituras (A5).** Las cinco escrituras responden **200 con el paciente** tal como lo devuelve `GET /api/pacientes/{id}` (`PacienteComoSuGet`): nunca 201 ni 204.
 
 **Cuerpos.**
 - `PacienteDetalleDto`: `id`, `nombre`, `apellido`, `fechaNacimiento`, `estado`, `email`, `telefono`, `tieneConsultaInicial`, `totalEvaluaciones`, `fechaCreacion`, `fechaModificacion`.
 - `PacienteDto` (listado): `id`, `nombre`, `apellido`, `estado`, `totalEvaluaciones`, `fechaCreacion`, `fechaModificacion`.
-- `EvolucionPacienteDto` (S14): `pacienteId`, `consultaInicial {fecha, peso, altura, fechaCreacion, fechaModificacion}` (`null` sin consulta) y `evaluaciones[]` ordenadas por `fecha` ascendente, cada una con `id`, `fecha`, `peso`, `medidas {cintura, cadera, imc}`, `adherencia`, `observaciones`, `tendencia`, `fechaCreacion`, `fechaModificacion`.
-- Cuerpo de `POST /api/pacientes`: `RegistrarPacienteCommand` (`nombre`, `apellido`, `fechaNacimiento`, `email`, `direccion`, `telefono`, `nutricionistaId`, `nroIdentificacion?`). Los demás POST usan los `record` de `Api/Controllers/Requests.cs`; en ellos `necesidadesEspecificas` (consulta inicial) y `observaciones` (evaluación) son opcionales (`string?`, INC-31): si faltan se guardan como cadena vacía (I8 solo exige hábitos y antecedentes).
-- Un campo requerido que falta o un valor que no se puede leer responde 400 `SOLICITUD_INVALIDA` con «El campo '{campo}' no tiene un valor válido.», y `{campo}` va en camelCase como en el JSON (D2.1, INC-39): el `InvalidModelStateResponseFactory` de `Program.cs` toma la ruta `$.campo` del lector JSON o, si falta el campo, pasa a camelCase el nombre de la propiedad C#.
+- `EvolucionPacienteDto`: `pacienteId`, `consultaInicial {fecha, peso, altura, fechaCreacion, fechaModificacion}` (`null` sin consulta) y `evaluaciones[]` ordenadas por `fecha` ascendente, cada una con `id`, `fecha`, `peso`, `medidas {cintura, cadera, imc}`, `adherencia`, `observaciones`, `tendencia`, `fechaCreacion`, `fechaModificacion`.
+- Cuerpo de `POST /api/pacientes`: `RegistrarPacienteCommand` (`nombre`, `apellido`, `fechaNacimiento`, `email`, `direccion`, `telefono`, `nutricionistaId`, `nroIdentificacion?`). Los demás POST usan los `record` de `Api/Controllers/Requests.cs`; en ellos `necesidadesEspecificas` (consulta inicial) y `observaciones` (evaluación) son opcionales (`string?`): si faltan se guardan como cadena vacía (I8 solo exige hábitos y antecedentes).
+- Un campo requerido que falta o un valor que no se puede leer responde 400 `SOLICITUD_INVALIDA` con «El campo '{campo}' no tiene un valor válido.», y `{campo}` va en camelCase como en el JSON (D2.1): el `InvalidModelStateResponseFactory` de `Program.cs` toma la ruta `$.campo` del lector JSON o, si falta el campo, pasa a camelCase el nombre de la propiedad C#.
 
 **Roles y pertenencia (S3, S4).**
 - Con rol `paciente`, `Api/Seguridad/Pertenencia.cs` exige que el claim `paciente_id` sea un `Guid` válido e igual al `{id}` de la ruta (se compara con `Guid.TryParse`). Si falta, no es un Guid o es de otro paciente, responde 403 `ACCESO_DENEGADO`, con el mismo mensaje que un rol insuficiente (`RecursoAjeno`).
@@ -397,7 +397,7 @@ sequenceDiagram
     H-->>C: 200 paciente
 ```
 
-### Evolución consultada por el paciente (S4, S14)
+### Evolución consultada por el paciente (S4)
 
 ```mermaid
 sequenceDiagram
@@ -434,7 +434,7 @@ sequenceDiagram
 
 ## 13. Catálogo de errores
 
-Todo error responde `{ "codigo": "...", "mensaje": "..." }`. Los genéricos (401, 403, 404, 405, 413, 415, 500, 503, 409 de datos o de concurrencia, `SOLICITUD_INVALIDA`, `VALOR_INVALIDO`, `ID_INVALIDO`, `DATO_FUERA_DE_RANGO`) usan el código y el mensaje exactos de [`../../../REGLAS-MINIMAS.md`](../../../REGLAS-MINIMAS.md) §2.2 (D2.1); viven en `Api/Middleware/ErroresGenericos.cs`. Un recurso inexistente con id bien formado es 400, no 404 (S27).
+Todo error responde `{ "codigo": "...", "mensaje": "..." }`. Los genéricos (401, 403, 404, 405, 413, 415, 500, 503, 409 de datos o de concurrencia, `SOLICITUD_INVALIDA`, `VALOR_INVALIDO`, `ID_INVALIDO`, `DATO_FUERA_DE_RANGO`) usan el código y el mensaje exactos del catálogo común D2.1 (tabla en `CLAUDE.md`); viven en `Api/Middleware/ErroresGenericos.cs`. Un recurso inexistente con id bien formado es 400, no 404 (D2).
 
 Códigos propios (`Domain/Errores/ErroresPaciente.cs`):
 
@@ -457,8 +457,8 @@ Códigos propios (`Domain/Errores/ErroresPaciente.cs`):
 | `ANAMNESIS_REQUERIDA` | 400 | La anamnesis es obligatoria. | Consulta sin anamnesis |
 | `EVALUACION_ANTERIOR_REQUERIDA` | 400 | Se necesita la evaluación anterior para comparar. | `CompararConAnterior(null)` |
 | `ADHERENCIA_INVALIDA` | 400 | Adherencia '{valor}' no válida. Valores permitidos: Alta, Media, Baja. | Adherencia fuera del enum |
-| `ID_INVALIDO` | 400 | El identificador '{campo}' no tiene un formato válido. | Id vacío (`pacienteId`, `nutricionistaId`, `planId`) o mal formado en ruta o query (S27, D2.1) |
-| `PACIENTE_NO_ENCONTRADO` | 400 | No existe el paciente '{id}'. | Id bien formado sin paciente (S27) |
+| `ID_INVALIDO` | 400 | El identificador '{campo}' no tiene un formato válido. | Id vacío (`pacienteId`, `nutricionistaId`, `planId`) o mal formado en ruta o query (D2.1) |
+| `PACIENTE_NO_ENCONTRADO` | 400 | No existe el paciente '{id}'. | Id bien formado sin paciente (D2) |
 | `CONSULTA_INICIAL_YA_REGISTRADA` | 409 | El paciente ya tiene una consulta inicial registrada. | Segunda consulta |
 | `PACIENTE_YA_INACTIVO` | 409 | El paciente ya está inactivo. | Desactivar dos veces |
 | `PACIENTE_INACTIVO` | 409 | El paciente está inactivo y no admite esta operación. | Consulta, evaluación o cambio de nutricionista de un inactivo |
@@ -482,7 +482,7 @@ SQL Server 2022. EF Core 8 con `Database.Migrate()` al arrancar (se desactiva co
 
 - **Precisión.** Peso y medidas `decimal(8,2)`, altura `decimal(5,2)`, IMC `decimal(6,2)`. Un valor fuera de la columna responde 400 `DATO_FUERA_DE_RANGO`.
 - **Longitudes.** Nombre y apellido 100, identificación 30, email 200, dirección 300, teléfono 20, hábitos y antecedentes 1000, necesidades 500, observaciones 1000.
-- **Auditoría (S23).** `Infrastructure/Persistence/Auditoria.cs` fija `FechaCreacion` y `FechaModificacion` en `SaveChanges` con el reloj inyectado; son propiedades sombra `datetimeoffset` y se devuelven en **-04:00** (`ZonaNegocio.EnZona`, zona `America/La_Paz`). Un cambio en una entidad hija actualiza la `FechaModificacion` de su raíz. Las columnas de la consulta inicial no tienen valor por defecto, porque la consulta es opcional.
+- **Auditoría (D8).** `Infrastructure/Persistence/Auditoria.cs` fija `FechaCreacion` y `FechaModificacion` en `SaveChanges` con el reloj inyectado; son propiedades sombra `datetimeoffset` y se devuelven en **-04:00** (`ZonaNegocio.EnZona`, zona `America/La_Paz`). Un cambio en una entidad hija actualiza la `FechaModificacion` de su raíz. Las columnas de la consulta inicial no tienen valor por defecto, porque la consulta es opcional.
 - **Outbox (M4).** `EfOutboxWriter` agrega la fila al mismo `DbContext` que el agregado; el único `SaveChanges` guarda ambos. El `Id` de la fila es el `message_id` AMQP.
 - **Inbox (M5).** La fila de `EventosProcesados` se guarda en el mismo `SaveChanges` que el efecto del manejador.
 - **Email no único.** No hay índice único en el email; es una decisión aceptada (ver §18, §19).
@@ -495,7 +495,7 @@ SQL Server 2022. EF Core 8 con `Database.Migrate()` al arrancar (se desactiva co
 | `20260814155811_InitialCreate` | Esquema inicial de `Pacientes` y `EvaluacionesSeguimiento` |
 | `20261023223000_AddOutboxMessages` | Tabla `OutboxMessages` |
 | `20261029025534_IntegracionModulo5` | Columna `NroIdentificacion`, columna `Payload` del Outbox, tabla `EventosProcesados` e índice por `ProcesadoEn` |
-| `20261112115538_AuditoriaFechas` | Columnas de auditoría (S23); completa las filas existentes con la hora de La Paz |
+| `20261112115538_AuditoriaFechas` | Columnas de auditoría (D8); completa las filas existentes con la hora de La Paz |
 
 ## 15. Plan de pruebas
 
@@ -506,7 +506,7 @@ SQL Server 2022. EF Core 8 con `Database.Migrate()` al arrancar (se desactiva co
 
 - **Unitarias.** xUnit y Moq. Cubren el agregado (`PacienteTests`), entidades y objetos de valor, los cinco handlers de comando con repositorio simulado, la evolución (`EvolucionMedicionesTests`), `ZonaNegocio` y la arquitectura (`CapasTests`: Application no referencia EF Core; Domain no referencia EF, ASP.NET, RabbitMQ ni MediatR, A2).
 - **Integración.** Contra una base real, nunca en memoria. `PacientesApiFactory` levanta el host con `RabbitMq:Habilitado=false` y un reloj fijo; `PacientesApiSinBaseFactory` simula la base caída. Archivos: `PacientesIntegrationTests`, `AutorizacionIntegrationTests` (roles, pertenencia, varios roles), `ErroresIntegrationTests`, `EvolucionIntegrationTests`, `RespuestasIntegrationTests` (200 con el paciente en las cinco escrituras), `AuditoriaIntegrationTests` (-04:00), `InboxIntegrationTests` (mismo `MessageId` dos veces, payload no JSON, routing key sin manejador), `SaludIntegrationTests` (`/health` 200 y 503) y `MiddlewareDeErroresTests`.
-- **Contrato.** Ningún servicio consume su HTTP (A4), así que no hay pact de proveedor que verificar. Los dos eventos publicados tienen test de contrato de mensaje en `MsPacientesEvaluacion.Tests/Contrato/EventosPublicadosContractTests.cs`: serializan con `JsonEventos.Opciones`, como el outbox, y comparan los campos con el catálogo §5 (INC-18).
+- **Contrato.** Ningún servicio consume su HTTP (A4), así que no hay pact de proveedor que verificar. Los dos eventos publicados tienen test de contrato de mensaje en `MsPacientesEvaluacion.Tests/Contrato/EventosPublicadosContractTests.cs`: serializan con `JsonEventos.Opciones`, como el outbox, y comparan los campos con el catálogo de eventos (M7).
 - **Cobertura mínima (K4).** Un test por invariante; Outbox e Inbox con test de integración (hay de Inbox y de Outbox en `AuditoriaIntegrationTests`); un test de contrato por evento publicado (`paciente.registrado`, `evaluacion.registrada`).
 
 Cómo correr (desde la carpeta del servicio):
@@ -523,20 +523,20 @@ dotnet test --filter "Capa=Unit"                              # solo las marcada
 | Regla | Código | Test |
 |---|---|---|
 | A2 (capas) | `Infrastructure/Queries/`, `CapasTests` | `Tests/Arquitectura/CapasTests.cs` |
-| A5, S27 (200 con el recurso) | `PacientesController.PacienteComoSuGet` | `IntegrationTests/Pacientes/RespuestasIntegrationTests.cs` |
-| D2, S19 (errores `{codigo, mensaje}`) | `ExceptionHandlingMiddleware`, `RespuestasDeError` | `ErroresIntegrationTests.cs`, `MiddlewareDeErroresTests.cs` |
-| D2.1, S27 (`ID_INVALIDO`, 400 por no encontrado) | `Program.cs` (`InvalidModelStateResponseFactory`), `PacienteId.De` | `ErroresIntegrationTests.cs` |
+| A5 (200 con el recurso) | `PacientesController.PacienteComoSuGet` | `IntegrationTests/Pacientes/RespuestasIntegrationTests.cs` |
+| D2 (errores `{codigo, mensaje}`) | `ExceptionHandlingMiddleware`, `RespuestasDeError` | `ErroresIntegrationTests.cs`, `MiddlewareDeErroresTests.cs` |
+| D2, D2.1 (`ID_INVALIDO`, 400 por no encontrado) | `Program.cs` (`InvalidModelStateResponseFactory`), `PacienteId.De` | `ErroresIntegrationTests.cs` |
 | D6 (no inventar datos) | `Paciente.Registrar`, `EvaluacionSeguimiento.Registrar` | `PacienteTests.cs`, `EvaluacionSeguimientoTests.cs`, `ErroresIntegrationTests.cs` |
-| T29 (activo y consulta inicial requerida) | `Paciente.ExigirActivo`, `Paciente.RegistrarEvaluacion` | `PacienteTests.cs`, `ErroresIntegrationTests.cs` |
+| I9, I10 (activo y consulta inicial requerida) | `Paciente.ExigirActivo`, `Paciente.RegistrarEvaluacion` | `PacienteTests.cs`, `ErroresIntegrationTests.cs` |
 | I13 (adherencia con `TryParse` e `IsDefined`) | `RegistrarEvaluacionCommandHandler` | `RegistrarEvaluacionCommandHandlerTests.cs`, `ErroresIntegrationTests.cs` |
-| S14 (evolución y tendencia) | `Paciente.EvolucionDeMediciones`, `ObtenerEvolucionPacienteQueryHandler` | `EvolucionMedicionesTests.cs`, `EvolucionIntegrationTests.cs` |
+| I15, S4 (evolución y tendencia, visible para el paciente) | `Paciente.EvolucionDeMediciones`, `ObtenerEvolucionPacienteQueryHandler` | `EvolucionMedicionesTests.cs`, `EvolucionIntegrationTests.cs` |
 | S3, S8 (roles, política por defecto, varios roles) | `PacientesController`, `Seguridad/Roles.cs`, `Program.cs` | `AutorizacionIntegrationTests.cs` |
 | S4 (pertenencia por `paciente_id`) | `Seguridad/Pertenencia.cs` | `AutorizacionIntegrationTests.cs`, `EvolucionIntegrationTests.cs` |
 | H2 (`/health` base y broker) | `RespuestaSalud`, `RabbitMqHealthCheck` | `SaludIntegrationTests.cs` |
 | M4 (Outbox transaccional) | `EfOutboxWriter`, `OutboxPublisherBackgroundService` | `AuditoriaIntegrationTests.cs` (`RegistrarPaciente_EncolaElEventoConElInstanteDelReloj`) |
 | M5, M6, M3 (Inbox y DLQ) | `ProcesadorMensajeIntegracion`, `ConsumidorEventosIntegracion` | `InboxIntegrationTests.cs` |
-| S21 (reloj inyectable) | `ZonaNegocio`, `TimeProvider` en handlers y persistencia | `ZonaNegocioTests.cs`, `AuditoriaIntegrationTests.cs` |
-| S23 (auditoría en -04:00) | `Auditoria.cs`, consultas con `ZonaNegocio.EnZona` | `AuditoriaIntegrationTests.cs` |
+| D7 (reloj inyectable) | `ZonaNegocio`, `TimeProvider` en handlers y persistencia | `ZonaNegocioTests.cs`, `AuditoriaIntegrationTests.cs` |
+| D8 (auditoría en -04:00) | `Auditoria.cs`, consultas con `ZonaNegocio.EnZona` | `AuditoriaIntegrationTests.cs` |
 
 ## 17. Guía de ejecución
 
@@ -554,49 +554,46 @@ dotnet test --filter "Capa=Unit"                              # solo las marcada
 
 `Jwt:Secret` es obligatorio: si falta, el arranque falla con `InvalidOperationException`.
 
-**Con Docker.** Primero la infraestructura del grupo (Consul, RabbitMQ y gateway, red `nurtricenter_net`); después el servicio con su SQL Server:
+**Con Docker.** Primero tiene que estar levantada la infraestructura del grupo (Consul, RabbitMQ y gateway, red externa `nurtricenter_net`, del repositorio `ms-api-gateway`); después, desde esta carpeta:
 
 ```powershell
-cd ..\..\ms-api-gateway; docker compose up -d --build     # infraestructura
-cd ..\katering\ms-pacientes-evaluacion; docker compose up -d --build
+docker compose up -d --build
 ```
 
-`docker-compose.yml` levanta `pacientes_db` (SQL Server 2022, puerto 1433, con health check) y `pacientes_api` (5144 → 8080). El sistema completo se levanta con `ms-api-gateway/docker-compose.sistema.yml`.
+`docker-compose.yml` levanta `pacientes_db` (SQL Server 2022, puerto 1433, con health check) y `pacientes_api` (5144 → 8080).
 
 **Local.** `dotnet run --project MsPacientesEvaluacion.Api`, con `appsettings.json` apuntando a `(localdb)\MSSQLLocalDB`, RabbitMQ y Consul en `localhost`. Swagger solo en `Development`. Fuera de Docker el health check de Consul usa `host.docker.internal`.
 
-**Migraciones.** Se aplican al arrancar. Para crear una: `dotnet ef migrations add <Nombre> --project MsPacientesEvaluacion.Infrastructure --startup-project MsPacientesEvaluacion.Api`. Nunca se usa `migrations remove` ni se borran datos (guía raíz §3).
+**Migraciones.** Se aplican al arrancar. Para crear una: `dotnet ef migrations add <Nombre> --project MsPacientesEvaluacion.Infrastructure --startup-project MsPacientesEvaluacion.Api`. Nunca se usa `migrations remove` ni se borran datos.
 
-**Pruebas e2e del sistema.** `ms-api-gateway/pruebas/flujo-e2e.ps1` y la colección `ms-api-gateway/pruebas/postman/NUR-TRICENTER-Defensa.postman_collection.json`.
+**Pruebas e2e del sistema.** Viven en el repositorio `ms-api-gateway` (`pruebas/flujo-e2e.ps1` y la colección Postman `NUR-TRICENTER-Defensa`). Cuando cambia un endpoint de este servicio, se actualizan sus peticiones en esa colección.
 
 ## 18. Decisiones de diseño
 
 | Decisión | Motivo |
 |---|---|
 | Un solo agregado `Paciente` con consulta inicial y evaluaciones como hijos | Un agregado por transacción (D3); las evaluaciones no tienen vida fuera del paciente |
-| Query handlers en `Infrastructure/Queries/` | Application no usa el ORM (A2, S9); un test de arquitectura lo vigila |
-| Errores de dominio con `DomainException(codigo, mensaje, TipoError)` | Un código por caso y traducción a HTTP en un solo punto (S19) |
-| «No encontrado» responde 400 | El 404 queda solo para un path inexistente (S27) |
-| Escrituras devuelven el paciente como su GET | A5/S27: el cliente no necesita una segunda llamada |
-| `tipo = "CONTROL"` fijo en `evaluacion.registrada` | Solo se publica para evaluaciones de seguimiento y la consulta inicial no emite evento (ESTADO-IMPLEMENTACION §6, C2) |
+| Query handlers en `Infrastructure/Queries/` | Application no usa el ORM (A2); un test de arquitectura lo vigila |
+| Errores de dominio con `DomainException(codigo, mensaje, TipoError)` | Un código por caso y traducción a HTTP en un solo punto (D2) |
+| «No encontrado» responde 400 | El 404 queda solo para un path inexistente (D2) |
+| Escrituras devuelven el paciente como su GET | A5: el cliente no necesita una segunda llamada |
+| `tipo = "CONTROL"` fijo en `evaluacion.registrada` | Solo se publica para evaluaciones de seguimiento y la consulta inicial no emite evento; contratos factura un control adicional solo sin catering activo |
 | Los eventos de otros servicios solo se registran en bitácora | Este contexto no actúa sobre ellos (M8: informativos para pacientes) |
 | Un token con varios roles queda sin rol | Igual que el gateway; evita que un rol más débil sume permisos (S8) |
-| Un recurso ajeno responde igual que un rol insuficiente | No revelar si el paciente existe (S27) |
-| Reloj inyectable (`TimeProvider`) y zona `America/La_Paz` | S21, S23; si el sistema no trae la base IANA, se usa un desplazamiento fijo de -4 h (Bolivia no tiene horario de verano) |
-| Fechas de auditoría como propiedades sombra | El dominio no las conoce; las fija la persistencia (S23) |
-| Email del paciente no único (sin índice único) | Decisión del usuario en el Log L56 del plan, para no migrar datos existentes |
+| Un recurso ajeno responde igual que un rol insuficiente | No revelar si el paciente existe (D2.1: el mismo 403 `ACCESO_DENEGADO`) |
+| Reloj inyectable (`TimeProvider`) y zona `America/La_Paz` | D7, D8; si el sistema no trae la base IANA, se usa un desplazamiento fijo de -4 h (Bolivia no tiene horario de verano) |
+| Fechas de auditoría como propiedades sombra | El dominio no las conoce; las fija la persistencia (D8) |
+| Email del paciente no único (sin índice único) | Decisión del usuario, para no migrar datos existentes |
 | `AutomaticRecoveryEnabled = false` en la conexión a RabbitMQ | La reconexión la maneja el propio servicio; la recuperación automática tiene un bug de concurrencia al liberar canales |
 
 ## 19. Desviaciones conocidas
 
-- **`CalcularImc()` sin uso.** `ConsultaInicial.CalcularImc()` existe pero ningún handler lo usa (K3: dependencia muerta sin documentar hasta este punto). El IMC de una evaluación lo envía el cliente en `imc`, y solo se valida que sea mayor a cero.
+- **`CalcularImc()` sin uso.** `ConsultaInicial.CalcularImc()` existe pero ningún handler lo usa (K3: dependencia muerta, documentada aquí). El IMC de una evaluación lo envía el cliente en `imc`, y solo se valida que sea mayor a cero.
 - **Sin concurrencia optimista.** El modelo no define token de concurrencia, así que dos escrituras simultáneas sobre un paciente se resuelven por última escritura; el 409 `CONFLICTO_DE_CONCURRENCIA` solo aplica si EF lo detecta.
-- **Email no único.** Aceptado por el usuario (L56, §18).
-- **No modelado del caso de estudio.** La solicitud de análisis clínicos no está modelada (ESTADO-IMPLEMENTACION §4.1). La evolución se calcula solo con el peso; cintura, cadera e IMC se devuelven pero no entran en la tendencia.
-- **`Enum.Parse` en la persistencia.** Las conversiones de EF de `Estado` y `Adherencia` (`PacientesDbContext`) leen el texto de la columna con `Enum.Parse`. Es intencional: solo leen valores que el propio servicio escribió con `ToString()`, y un valor desconocido en la base es corrupción de datos que debe fallar fuerte. La regla «nunca `Parse`» de la guía raíz aplica a lo que llega de afuera (INC-10, resuelta con la opción B).
-- **Tipo del evento `evaluacion.registrada`.** No existe un tipo `INICIAL` en este servicio: el único valor publicado es `CONTROL`. No hay incoherencia abierta en [`../../../INCOHERENCIAS.md`](../../../INCOHERENCIAS.md) sobre este punto.
-
-Ninguna incoherencia abierta de [`../../../INCOHERENCIAS.md`](../../../INCOHERENCIAS.md) afecta a BC1. La pertenencia usa el claim `paciente_id` (INC-2) y ningún servicio tiene pacts HTTP hacia este (INC-5).
+- **Email no único.** Aceptado por el usuario (§18).
+- **No modelado del caso de estudio.** La solicitud de análisis clínicos no está modelada. La evolución se calcula solo con el peso; cintura, cadera e IMC se devuelven pero no entran en la tendencia.
+- **`Enum.Parse` en la persistencia.** Las conversiones de EF de `Estado` y `Adherencia` (`PacientesDbContext`) leen el texto de la columna con `Enum.Parse`. Es intencional: solo leen valores que el propio servicio escribió con `ToString()`, y un valor desconocido en la base es corrupción de datos que debe fallar fuerte. La regla «nunca `Parse`» (D2) aplica a lo que llega de afuera.
+- **Tipo del evento `evaluacion.registrada`.** No existe un tipo `INICIAL` en este servicio: el único valor publicado es `CONTROL`.
 
 ## 20. Fuera de alcance
 
@@ -625,6 +622,6 @@ Ninguna incoherencia abierta de [`../../../INCOHERENCIAS.md`](../../../INCOHEREN
 | Roles y pertenencia (S3, S4, S8) | Roles por acción, `FallbackPolicy` autenticada, claim `paciente_id`, un solo rol |
 | Consul (H1) | Se registra como `pacientes` al arrancar (reintento hasta 30 veces cada 5 s, sin bloquear el arranque) y se da de baja al apagarse; check HTTP a `/health` cada 10 s con timeout de 5 s, `DeregisterCriticalServiceAfter` de 1 min; etiquetas `nurtricenter` y `dotnet` |
 | `/health` (H2) | Base y broker, 200 o 503, cuerpo único `{estado, componentes[]}` |
-| Reloj (S21) | `TimeProvider` inyectado; «hoy» en `America/La_Paz` (`ZonaNegocio`); sin `DateTime.Now` en la lógica |
+| Reloj (D7) | `TimeProvider` inyectado; «hoy» en `America/La_Paz` (`ZonaNegocio`); sin `DateTime.Now` en la lógica |
 | Estilo de los eventos (M7) | Publica camelCase; los consumidores de este servicio solo registran el payload |
 | Cobertura de eventos (M8) | Los siete consumidos son informativos para este servicio; los dos publicados tienen consumidor con efecto en contratos |

@@ -3,7 +3,7 @@ using MsPacientesEvaluacion.Domain.Aggregates;
 
 namespace MsPacientesEvaluacion.Tests.Arquitectura;
 
-// REGLAS-MINIMAS A2 (S9): Application no usa el ORM y Domain no depende de ORM, web ni broker.
+// A1 y A2: Application no usa el ORM y Domain no depende de ORM, web ni broker.
 public class CapasTests
 {
     private static readonly string[] DependenciasProhibidasEnDominio =

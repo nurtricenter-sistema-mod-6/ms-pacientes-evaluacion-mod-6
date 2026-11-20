@@ -27,7 +27,7 @@ public class IntegracionController : ControllerBase
     [HttpGet("eventos-recibidos")]
     public async Task<IActionResult> ObtenerEventosRecibidos([FromQuery] int cantidad = 20, CancellationToken cancellationToken = default)
     {
-        // S19: una cantidad fuera de rango es un error de entrada (400), no un fallo de la base.
+        // D2: una cantidad fuera de rango es un error de entrada (400), no un fallo de la base.
         if (cantidad is < 1 or > CantidadMaxima)
             return BadRequest(new { codigo = "CANTIDAD_DE_EVENTOS_INVALIDA", mensaje = $"La cantidad de eventos debe estar entre 1 y {CantidadMaxima}." });
 

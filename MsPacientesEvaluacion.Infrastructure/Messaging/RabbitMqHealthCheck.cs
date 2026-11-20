@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 namespace MsPacientesEvaluacion.Infrastructure.Messaging;
 
 /// <summary>
-/// S8 (H2): /health comprueba que la conexión compartida con RabbitMQ esté abierta (o se pueda
+/// H2: /health comprueba que la conexión compartida con RabbitMQ esté abierta (o se pueda
 /// abrir). Con RabbitMq:Habilitado=false (tests, sin broker) no hay relay ni consumidor que
 /// vigilar: se informa "no configurado" sin marcar la instancia como caída.
 /// </summary>

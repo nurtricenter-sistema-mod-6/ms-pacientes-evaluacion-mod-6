@@ -58,7 +58,7 @@ public static class ApiHelpers
         planId = Guid.NewGuid(),
     };
 
-    /// <summary>Todo error responde {codigo, mensaje} (S19): lee el cuerpo y comprueba que el mensaje exista.</summary>
+    /// <summary>Todo error responde {codigo, mensaje} (D2): lee el cuerpo y comprueba que el mensaje exista.</summary>
     public static async Task<string> LeerCodigoAsync(HttpResponseMessage response)
     {
         var body = await response.Content.ReadFromJsonAsync<ErrorDto>(JsonOptions);
@@ -67,7 +67,7 @@ public static class ApiHelpers
         return body.Codigo;
     }
 
-    /// <summary>S27 (D2.1): los casos genéricos llevan el código y el mensaje exactos del catálogo común.</summary>
+    /// <summary>D2.1: los casos genéricos llevan el código y el mensaje exactos del catálogo común.</summary>
     public static async Task<(string Codigo, string Mensaje)> LeerErrorAsync(HttpResponseMessage response)
     {
         var body = await response.Content.ReadFromJsonAsync<ErrorDto>(JsonOptions);

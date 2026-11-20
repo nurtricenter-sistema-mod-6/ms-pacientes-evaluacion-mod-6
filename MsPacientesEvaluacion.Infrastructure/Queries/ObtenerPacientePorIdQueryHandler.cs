@@ -9,7 +9,7 @@ using MsPacientesEvaluacion.Infrastructure.Persistence;
 
 namespace MsPacientesEvaluacion.Infrastructure.Queries;
 
-// S9 (A2): lectura sin seguimiento y comparando el id tipado completo, nunca .Valor.
+// Lectura sin seguimiento y comparando el id tipado completo, nunca .Valor.
 public sealed class ObtenerPacientePorIdQueryHandler : IRequestHandler<ObtenerPacientePorIdQuery, PacienteDetalleDto>
 {
     private readonly PacientesDbContext _context;
@@ -41,7 +41,7 @@ public sealed class ObtenerPacientePorIdQueryHandler : IRequestHandler<ObtenerPa
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw ErroresPaciente.PacienteNoEncontrado(request.PacienteId);
 
-        // S23: las fechas se devuelven en UTC-4 (America/La_Paz).
+        // D8: las fechas se devuelven en UTC-4 (America/La_Paz).
         return paciente with
         {
             FechaCreacion = ZonaNegocio.EnZona(paciente.FechaCreacion),

@@ -19,7 +19,7 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // S21: reloj inyectable; los tests lo reemplazan por uno fijo.
+        // D7: reloj inyectable; los tests lo reemplazan por uno fijo.
         services.TryAddSingleton(TimeProvider.System);
 
         services.AddDbContext<PacientesDbContext>(options =>

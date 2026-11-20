@@ -6,7 +6,7 @@ using Xunit;
 
 namespace MsPacientesEvaluacion.IntegrationTests.Pacientes;
 
-// S19 (D2): ninguna entrada realista del cliente produce un 500 y todo error responde
+// D2: ninguna entrada realista del cliente produce un 500 y todo error responde
 // {codigo, mensaje}: 400 validación, 409 conflicto de estado o de datos, 404 inexistente.
 [Collection(ApiCollection.Nombre)]
 public class ErroresIntegrationTests
@@ -26,7 +26,7 @@ public class ErroresIntegrationTests
         // Act
         var response = await _admin.GetAsync("/api/pacientes/no-es-un-guid");
 
-        // Assert: S27 (D2.1), un id mal formado en la ruta es ID_INVALIDO con el nombre del parámetro.
+        // Assert: D2.1, un id mal formado en la ruta es ID_INVALIDO con el nombre del parámetro.
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(("ID_INVALIDO", "El identificador 'id' no tiene un formato válido."), await ApiHelpers.LeerErrorAsync(response));
     }
@@ -51,7 +51,7 @@ public class ErroresIntegrationTests
         // Act
         var response = await _admin.GetAsync($"/api/pacientes/{id}");
 
-        // Assert: S27, el 404 queda solo para un path que no existe.
+        // Assert: D2, el 404 queda solo para un path que no existe.
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(("PACIENTE_NO_ENCONTRADO", $"No existe el paciente '{id}'."), await ApiHelpers.LeerErrorAsync(response));
     }
@@ -106,7 +106,7 @@ public class ErroresIntegrationTests
         // Act
         var response = await _admin.PostAsJsonAsync("/api/pacientes", paciente);
 
-        // Assert: INC-39 (D2.1), el {campo} del mensaje va en camelCase, como en el JSON.
+        // Assert: D2.1, el {campo} del mensaje va en camelCase, como en el JSON.
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(("SOLICITUD_INVALIDA", "El campo 'apellido' no tiene un valor válido."),
             await ApiHelpers.LeerErrorAsync(response));
@@ -273,7 +273,7 @@ public class ErroresIntegrationTests
         var response = await _admin.PostAsJsonAsync(
             $"/api/pacientes/{pacienteId}/evaluaciones", ApiHelpers.Evaluacion("2026-11-05", 79m));
 
-        // Assert: T29, la consulta inicial va antes que la evaluación de seguimiento.
+        // Assert: I10, la consulta inicial va antes que la evaluación de seguimiento.
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal(("CONSULTA_INICIAL_REQUERIDA", "El paciente necesita una consulta inicial antes de una evaluación."),
             await ApiHelpers.LeerErrorAsync(response));
@@ -320,7 +320,7 @@ public class ErroresIntegrationTests
         var response = await _admin.PostAsJsonAsync(
             $"/api/pacientes/{pacienteId}/asignar-nutricionista", new { nutricionistaId = Guid.Empty });
 
-        // Assert: S27 (D2.1), un id vacío es ID_INVALIDO con el nombre del campo.
+        // Assert: D2.1, un id vacío es ID_INVALIDO con el nombre del campo.
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(("ID_INVALIDO", "El identificador 'nutricionistaId' no tiene un formato válido."), await ApiHelpers.LeerErrorAsync(response));
     }
@@ -346,7 +346,7 @@ public class ErroresIntegrationTests
         // Act
         var response = await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/evaluaciones", evaluacion);
 
-        // Assert: T29, un plan vacío no se guarda.
+        // Assert: I11 (D6), un plan vacío no se guarda.
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(("ID_INVALIDO", "El identificador 'planId' no tiene un formato válido."), await ApiHelpers.LeerErrorAsync(response));
     }
@@ -368,7 +368,7 @@ public class ErroresIntegrationTests
         // Act
         var response = await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/consulta-inicial", consulta);
 
-        // Assert: INC-31, las necesidades específicas son opcionales (I8 solo exige hábitos y antecedentes).
+        // Assert: las necesidades específicas son opcionales (I8 solo exige hábitos y antecedentes).
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
@@ -392,7 +392,7 @@ public class ErroresIntegrationTests
         // Act
         var response = await _admin.PostAsJsonAsync($"/api/pacientes/{pacienteId}/evaluaciones", evaluacion);
 
-        // Assert: INC-31, las observaciones de la evaluación son opcionales.
+        // Assert: las observaciones de la evaluación son opcionales.
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 

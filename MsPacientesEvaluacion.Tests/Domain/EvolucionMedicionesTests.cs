@@ -5,7 +5,7 @@ using MsPacientesEvaluacion.Domain.ValueObjects;
 
 namespace MsPacientesEvaluacion.Tests.Domain;
 
-// S14: el paciente consulta la evolución de sus mediciones; cada evaluación se compara con
+// I15: el paciente consulta la evolución de sus mediciones; cada evaluación se compara con
 // la anterior (CompararConAnterior) y la primera no tiene tendencia.
 public class EvolucionMedicionesTests
 {
@@ -13,7 +13,7 @@ public class EvolucionMedicionesTests
     {
         var paciente = Paciente.Registrar("Ana", "López", new DateOnly(1990, 5, 15),
             DatosContacto.Crear("ana@ejemplo.com", "Calle 10", "3001234567"), Guid.NewGuid());
-        // T29: la consulta inicial va antes de cualquier evaluación de seguimiento.
+        // I10: la consulta inicial va antes de cualquier evaluación de seguimiento.
         paciente.RegistrarConsultaInicial(new DateOnly(2026, 11, 1), 82m, 1.75m, Anamnesis.Registrar("Dieta variada", "Sin antecedentes", ""));
         foreach (var (dia, peso) in evaluaciones)
             paciente.RegistrarEvaluacion(new DateOnly(2026, 11, dia), peso, Medidas.Crear(90m, 100m, 26m),
