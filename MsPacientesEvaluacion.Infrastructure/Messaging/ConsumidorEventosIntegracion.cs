@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MsPacientesEvaluacion.Application.Interfaces;
+using MsPacientesEvaluacion.Domain.Errores;
 using MsPacientesEvaluacion.Infrastructure.Inbox;
 using MsPacientesEvaluacion.Infrastructure.Persistence;
 using RabbitMQ.Client;
@@ -21,7 +22,8 @@ namespace MsPacientesEvaluacion.Infrastructure.Messaging;
 ///
 /// - Inbox idempotente: cada mensaje se registra en EventosProcesados por su MessageId (el Id
 ///   de la fila del Outbox del productor); si RabbitMQ lo reentrega, se reconoce y se ignora.
-/// - Dead-letter queue: un mensaje que no cumple el contrato (JSON inválido, sin manejador) o
+/// - Dead-letter queue: un mensaje que no cumple el contrato (JSON inválido, sin manejador), que
+///   rechaza una regla de negocio o
 ///   que vuelve a fallar tras un reintento va a "{cola}.dlq" en vez de perderse o de quedar
 ///   reintentándose para siempre.
 /// - Si RabbitMQ se cae, el bucle reconecta solo y vuelve a consumir.
@@ -149,26 +151,42 @@ public sealed class ConsumidorEventosIntegracion : BackgroundService
                     break;
             }
         }
-        catch (Exception ex) when (ex is JsonException or ArgumentException or FormatException)
-        {
-            _logger.LogError(ex, "[RabbitMQ] Mensaje {MessageId} ({RoutingKey}) no cumple el contrato; va a la DLQ.", messageId, ea.RoutingKey);
-            channel.BasicReject(ea.DeliveryTag, requeue: false);
-        }
         catch (Exception ex)
         {
-            // Primer fallo: se reintenta una vez (puede ser transitorio, p. ej. la base no
-            // respondió). Si ya era una reentrega, va a la DLQ para no bloquear la cola.
-            _logger.LogError(ex, "[RabbitMQ] Error procesando {MessageId} ({RoutingKey}); redelivered={Redelivered}.",
-                messageId, ea.RoutingKey, ea.Redelivered);
-            if (ea.Redelivered)
+            if (Clasificar(ex, ea.Redelivered) == DecisionFallo.AlDeadLetter)
             {
+                _logger.LogError(ex, "[RabbitMQ] Mensaje {MessageId} ({RoutingKey}) va a la DLQ; redelivered={Redelivered}.",
+                    messageId, ea.RoutingKey, ea.Redelivered);
                 channel.BasicReject(ea.DeliveryTag, requeue: false);
             }
             else
             {
+                _logger.LogError(ex, "[RabbitMQ] Error procesando {MessageId} ({RoutingKey}); se reintenta una vez.",
+                    messageId, ea.RoutingKey);
                 await Task.Delay(TimeSpan.FromSeconds(1), CancellationToken.None);
                 channel.BasicNack(ea.DeliveryTag, multiple: false, requeue: true);
             }
         }
     }
+
+    /// <summary>
+    /// M3: un payload que viola el contrato, o que rechaza una regla de negocio (DomainException),
+    /// va directo a la DLQ: reintentarlo fallaría igual. Cualquier otro fallo puede ser
+    /// transitorio (p. ej. la base no respondió): se reintenta una vez y, si ya era una
+    /// reentrega, va a la DLQ para no bloquear la cola.
+    /// </summary>
+    public static DecisionFallo Clasificar(Exception error, bool redelivered)
+    {
+        if (error is JsonException or ArgumentException or FormatException or DomainException)
+            return DecisionFallo.AlDeadLetter;
+
+        return redelivered ? DecisionFallo.AlDeadLetter : DecisionFallo.Reintentar;
+    }
+}
+
+/// <summary>Qué hace el consumidor con un mensaje cuyo procesamiento falló (M3).</summary>
+public enum DecisionFallo
+{
+    Reintentar,
+    AlDeadLetter,
 }

@@ -293,7 +293,7 @@ Cada uno lo atiende un `BitacoraEventoManejador` registrado en `Infrastructure/D
 
 - **Inbox (M5, M6):** `ProcesadorMensajeIntegracion` busca el `MessageId` en `EventosProcesados`; si existe devuelve `Duplicado` y el consumidor hace `ack`. Si no, ejecuta el manejador y guarda la fila del inbox con `SaveChanges`.
 - **`MessageId`:** el de la propiedad AMQP; si falta, el hash SHA-256 de `routingKey + cuerpo`.
-- **DLQ (M2, M3):** un JSON inválido (`JsonException`), `ArgumentException`, `FormatException` o una routing key sin manejador se rechazan sin reencolar y van a `ms-pacientes.eventos.dlq`. Cualquier otro fallo se reintenta **una vez** (espera 1 s y `nack` con reencolado); si ya era una reentrega, va a la DLQ.
+- **DLQ (M2, M3):** un JSON inválido (`JsonException`), `ArgumentException`, `FormatException`, una regla de negocio rechazada (`DomainException`) o una routing key sin manejador se rechazan sin reencolar y van a `ms-pacientes.eventos.dlq`. Cualquier otro fallo se reintenta **una vez** (espera 1 s y `nack` con reencolado); si ya era una reentrega, va a la DLQ. La decisión vive en `ConsumidorEventosIntegracion.Clasificar` (`PoliticaDeFallosM3Tests`).
 - **Réplicas:** este servicio no mantiene réplicas de datos de otros contextos.
 
 ## 10. Diseño CQRS
@@ -535,7 +535,7 @@ dotnet test --filter "Capa=Unit"                              # solo las marcada
 | S4 (pertenencia por `paciente_id`) | `Seguridad/Pertenencia.cs` | `AutorizacionIntegrationTests.cs`, `EvolucionIntegrationTests.cs` |
 | H2 (`/health` base y broker) | `RespuestaSalud`, `RabbitMqHealthCheck` | `SaludIntegrationTests.cs` |
 | M4 (Outbox transaccional) | `EfOutboxWriter`, `OutboxPublisherBackgroundService` | `AuditoriaIntegrationTests.cs` (`RegistrarPaciente_EncolaElEventoConElInstanteDelReloj`), `OutboxRelayIntegrationTests.cs` (tope de intentos, broker caído y dos relays concurrentes) |
-| M5, M6, M3 (Inbox y DLQ) | `ProcesadorMensajeIntegracion`, `ConsumidorEventosIntegracion` | `InboxIntegrationTests.cs` |
+| M5, M6, M3 (Inbox y DLQ) | `ProcesadorMensajeIntegracion`, `ConsumidorEventosIntegracion` | `InboxIntegrationTests.cs`, `PoliticaDeFallosM3Tests.cs` |
 | D7 (reloj inyectable) | `ZonaNegocio`, `TimeProvider` en handlers y persistencia | `ZonaNegocioTests.cs`, `AuditoriaIntegrationTests.cs` |
 | D8 (auditoría en -04:00) | `Auditoria.cs`, consultas con `ZonaNegocio.EnZona` | `AuditoriaIntegrationTests.cs` |
 
@@ -614,7 +614,7 @@ docker compose up -d --build
 |---|---|
 | Exchange (M1) | `nurtricenter.events`, tipo topic, durable. Se declara al conectar el publicador y el consumidor |
 | Cola | `ms-pacientes.eventos`, durable, enlazada a las siete routing keys consumidas |
-| DLX / DLQ (M2, M3) | `nurtricenter.events.dlx` (direct, durable) y `ms-pacientes.eventos.dlq`, enlazada con la routing key `ms-pacientes.eventos`. La cola principal declara `x-dead-letter-exchange` y `x-dead-letter-routing-key`. Un fallo transitorio se reintenta una vez; un payload que viola el contrato va directo a la DLQ |
+| DLX / DLQ (M2, M3) | `nurtricenter.events.dlx` (direct, durable) y `ms-pacientes.eventos.dlq`, enlazada con la routing key `ms-pacientes.eventos`. La cola principal declara `x-dead-letter-exchange` y `x-dead-letter-routing-key`. Un fallo transitorio se reintenta una vez; un payload que viola el contrato o una `DomainException` va directo a la DLQ |
 | Prefetch | 10 mensajes por consumidor |
 | Outbox relay (M4) | `OutboxPublisherBackgroundService` ejecuta cada 3 s un ciclo de `ProcesadorOutbox`: en una transacción (dentro de la estrategia de ejecución de EF) toma hasta 20 pendientes (`ProcesadoEn` y `FallidoEn` nulos) ordenados por `OcurridoEn` con `UPDLOCK, READPAST, ROWLOCK`, así que con varias réplicas cada fila la publica una sola. Publisher confirms con espera de 5 s (`RabbitMqEventPublisher`, detrás de `IPublicadorOutbox`). Si el broker no responde (`AsegurarConexion`), corta el ciclo sin contar intentos. Si un mensaje falla con el broker disponible, suma un intento, guarda `UltimoError` y corta el lote para conservar el orden; al décimo intento marca `FallidoEn`, lo registra como error y sigue con el siguiente. `message_id` es el `Id` de la fila |
 | Inbox (M5) | `EventosProcesados` por `MessageId`, guardado en el mismo `SaveChanges` que el efecto; manejadores idempotentes (M6) |
