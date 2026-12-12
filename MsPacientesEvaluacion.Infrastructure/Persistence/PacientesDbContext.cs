@@ -161,7 +161,10 @@ public class PacientesDbContext : DbContext
             entity.Property(m => m.RoutingKey).IsRequired().HasMaxLength(200);
             entity.Property(m => m.Payload).IsRequired();
             entity.Property(m => m.OcurridoEn).IsRequired();
-            entity.HasIndex(m => m.ProcesadoEn);
+            entity.Property(m => m.Intentos).HasDefaultValue(0).IsRequired();
+            entity.Property(m => m.UltimoError).HasMaxLength(500);
+            // Pendientes = ProcesadoEn y FallidoEn nulos, en orden de OcurridoEn (ProcesadorOutbox).
+            entity.HasIndex(m => new { m.ProcesadoEn, m.FallidoEn, m.OcurridoEn });
         });
     }
 

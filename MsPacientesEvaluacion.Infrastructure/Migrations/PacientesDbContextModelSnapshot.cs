@@ -96,6 +96,14 @@ namespace MsPacientesEvaluacion.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("FallidoEn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Intentos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<DateTime>("OcurridoEn")
                         .HasColumnType("datetime2");
 
@@ -116,9 +124,13 @@ namespace MsPacientesEvaluacion.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("UltimoError")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("ProcesadoEn");
+                    b.HasIndex("ProcesadoEn", "FallidoEn", "OcurridoEn");
 
                     b.ToTable("OutboxMessages", (string)null);
                 });

@@ -12,7 +12,7 @@ namespace MsPacientesEvaluacion.Infrastructure.Messaging;
 /// se descarta el canal (el próximo intento reconecta) y la excepción llega al Outbox, que
 /// reintenta en el siguiente ciclo.
 /// </summary>
-public sealed class RabbitMqEventPublisher : IEventPublisher, IDisposable
+public sealed class RabbitMqEventPublisher : IEventPublisher, IPublicadorOutbox, IDisposable
 {
     private static readonly TimeSpan TimeoutConfirmacion = TimeSpan.FromSeconds(5);
 
@@ -25,6 +25,22 @@ public sealed class RabbitMqEventPublisher : IEventPublisher, IDisposable
     {
         _options = options.Value;
         _conexion = conexion;
+    }
+
+    public void AsegurarConexion()
+    {
+        lock (_publishLock)
+        {
+            try
+            {
+                ObtenerCanal();
+            }
+            catch
+            {
+                DescartarCanal();
+                throw;
+            }
+        }
     }
 
     public Task PublishRawAsync(string routingKey, string jsonPayload, string messageId, CancellationToken cancellationToken = default)

@@ -32,13 +32,16 @@ public static class DependencyInjection
         // con los demás microservicios es asíncrona por aquí; no hay llamadas HTTP entre servicios.
         services.Configure<RabbitMqOptions>(configuration.GetSection("RabbitMq"));
         services.AddSingleton<RabbitMqConexion>();
-        services.AddSingleton<IEventPublisher, RabbitMqEventPublisher>();
+        services.AddSingleton<RabbitMqEventPublisher>();
+        services.AddSingleton<IEventPublisher>(sp => sp.GetRequiredService<RabbitMqEventPublisher>());
+        services.AddSingleton<IPublicadorOutbox>(sp => sp.GetRequiredService<RabbitMqEventPublisher>());
 
         // Patrón Transactional Outbox: el handler escribe en OutboxMessages dentro de la
         // misma transacción que el aggregate (EfOutboxWriter); este BackgroundService la
         // publica a RabbitMQ por separado, garantizando entrega "al menos una vez" aunque
         // el proceso se caiga justo después de guardar en la base.
         services.AddScoped<IIntegrationEventOutbox, EfOutboxWriter>();
+        services.AddScoped<ProcesadorOutbox>();
         services.AddHostedService<OutboxPublisherBackgroundService>();
 
         // Consumo: una cola por servicio, inbox idempotente (EventosProcesados) y DLQ.

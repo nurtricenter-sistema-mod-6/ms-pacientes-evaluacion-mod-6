@@ -273,7 +273,7 @@ Los contratos de integración son comunes a todo el sistema y se cambian en este
 | `paciente.registrado` | `RegistrarPacienteCommandHandler` construye `PacienteRegistradoIntegrationEvent` a partir de `PacienteRegistrado` | Outbox, misma transacción que el paciente (M4) | Lleva `nroIdentificacion` (cadena vacía si no hay) y `contacto{telefono,email,direccion}`. `fechaRegistro` es `_reloj.GetUtcNow().UtcDateTime` (UTC) |
 | `evaluacion.registrada` | `RegistrarEvaluacionCommandHandler` construye `EvaluacionRegistradaIntegrationEvent` | Outbox, misma transacción que la evaluación | Lleva `pacienteId`, `evaluacionId`, `fecha` y `tipo`. `tipo` es siempre `"CONTROL"` (constante `TipoControl`): solo se publica para evaluaciones de seguimiento, y la consulta inicial no emite evento. Ver §19 |
 
-Estilo: camelCase y enums como texto (`Infrastructure/Messaging/JsonEventos.cs`, `JsonSerializerDefaults.Web`); al leer se toleran otros estilos (M7). `OcurridoEn` y `ProcesadoEn` del Outbox van en UTC.
+Estilo: camelCase y enums como texto (`Infrastructure/Messaging/JsonEventos.cs`, `JsonSerializerDefaults.Web`); al leer se toleran otros estilos (M7). `OcurridoEn`, `ProcesadoEn` y `FallidoEn` del Outbox van en UTC.
 
 ### Consumidos (todos solo log, M8)
 
@@ -367,7 +367,7 @@ sequenceDiagram
     participant API as PacientesController
     participant H as RegistrarPacienteCommandHandler
     participant DB as SQL Server
-    participant R as OutboxPublisherBackgroundService
+    participant R as ProcesadorOutbox (cada 3 s)
     participant MQ as RabbitMQ
     C->>API: POST /api/pacientes
     API->>H: RegistrarPacienteCommand
@@ -376,9 +376,9 @@ sequenceDiagram
     API->>DB: ObtenerPacientePorIdQuery
     API-->>C: 200 PacienteDetalleDto
     loop cada 3 s
-        R->>DB: OutboxMessages sin procesar (20)
+        R->>DB: hasta 20 pendientes con UPDLOCK, READPAST (una transacción)
         R->>MQ: publica con publisher confirms (messageId = Id de la fila)
-        R->>DB: ProcesadoEn
+        R->>DB: ProcesadoEn, o Intentos/UltimoError (FallidoEn al décimo), y commit
     end
 ```
 
@@ -477,7 +477,7 @@ SQL Server 2022. EF Core 8 con `Database.Migrate()` al arrancar (se desactiva co
 |---|---|---|
 | `Pacientes` | `Id` (conversión a `Guid`) | Datos del paciente, `Estado` como texto (20), `Contacto_*` (owned), `ConsultaInicial_*` y `Anamnesis_*` (owned en la misma tabla, columnas nulas si no hay consulta), `FechaCreacion`, `FechaModificacion` |
 | `EvaluacionesSeguimiento` | `Id`; FK `PacienteId` | Evaluación, `Adherencia` como texto (10), `Medidas_*` (owned), `PlanId`, auditoría |
-| `OutboxMessages` | `Id` | `Tipo`, `RoutingKey`, `Payload`, `OcurridoEn`, `ProcesadoEn`; índice en `ProcesadoEn` |
+| `OutboxMessages` | `Id` | `Tipo`, `RoutingKey`, `Payload`, `OcurridoEn`, `ProcesadoEn`, `Intentos` (`DEFAULT 0`), `UltimoError` (500), `FallidoEn`; índice en `(ProcesadoEn, FallidoEn, OcurridoEn)` |
 | `EventosProcesados` | `MessageId` (100) | Inbox: `RoutingKey`, `Payload`, `RecibidoEn` |
 
 - **Precisión.** Peso y medidas `decimal(8,2)`, altura `decimal(5,2)`, IMC `decimal(6,2)`. Un valor fuera de la columna responde 400 `DATO_FUERA_DE_RANGO`.
@@ -496,6 +496,7 @@ SQL Server 2022. EF Core 8 con `Database.Migrate()` al arrancar (se desactiva co
 | `20261023223000_AddOutboxMessages` | Tabla `OutboxMessages` |
 | `20261029025534_IntegracionModulo5` | Columna `NroIdentificacion`, columna `Payload` del Outbox, tabla `EventosProcesados` e índice por `ProcesadoEn` |
 | `20261112115538_AuditoriaFechas` | Columnas de auditoría (D8); completa las filas existentes con la hora de La Paz |
+| `20261212193052_OutboxTopeDeIntentos` | Columnas `Intentos`, `UltimoError` y `FallidoEn` del Outbox; el índice pasa a `(ProcesadoEn, FallidoEn, OcurridoEn)` |
 
 ## 15. Plan de pruebas
 
@@ -507,7 +508,7 @@ SQL Server 2022. EF Core 8 con `Database.Migrate()` al arrancar (se desactiva co
 - **Unitarias.** xUnit y Moq. Cubren el agregado (`PacienteTests`), entidades y objetos de valor, los cinco handlers de comando con repositorio simulado, la evolución (`EvolucionMedicionesTests`), `ZonaNegocio` y la arquitectura (`CapasTests`: Application no referencia EF Core; Domain no referencia EF, ASP.NET, RabbitMQ ni MediatR, A2).
 - **Integración.** Contra una base real, nunca en memoria. `PacientesApiFactory` levanta el host con `RabbitMq:Habilitado=false` y un reloj fijo; `PacientesApiSinBaseFactory` simula la base caída. Archivos: `PacientesIntegrationTests`, `AutorizacionIntegrationTests` (roles, pertenencia, varios roles), `ErroresIntegrationTests`, `EvolucionIntegrationTests`, `RespuestasIntegrationTests` (200 con el paciente en las cinco escrituras), `AuditoriaIntegrationTests` (-04:00), `InboxIntegrationTests` (mismo `MessageId` dos veces, payload no JSON, routing key sin manejador), `SaludIntegrationTests` (`/health` 200 y 503) y `MiddlewareDeErroresTests`.
 - **Contrato.** Ningún servicio consume su HTTP (A4), así que no hay pact de proveedor que verificar. Los dos eventos publicados tienen test de contrato de mensaje en `MsPacientesEvaluacion.Tests/Contrato/EventosPublicadosContractTests.cs`: serializan con `JsonEventos.Opciones`, como el outbox, y comparan los campos con el catálogo de eventos (M7).
-- **Cobertura mínima (K4).** Un test por invariante; Outbox e Inbox con test de integración (hay de Inbox y de Outbox en `AuditoriaIntegrationTests`); un test de contrato por evento publicado (`paciente.registrado`, `evaluacion.registrada`).
+- **Cobertura mínima (K4).** Un test por invariante; Outbox e Inbox con test de integración (hay de Inbox, de la escritura del Outbox en `AuditoriaIntegrationTests` y de su relay en `OutboxRelayIntegrationTests`); un test de contrato por evento publicado (`paciente.registrado`, `evaluacion.registrada`).
 
 Cómo correr (desde la carpeta del servicio):
 
@@ -533,7 +534,7 @@ dotnet test --filter "Capa=Unit"                              # solo las marcada
 | S3, S8 (roles, política por defecto, varios roles) | `PacientesController`, `Seguridad/Roles.cs`, `Program.cs` | `AutorizacionIntegrationTests.cs` |
 | S4 (pertenencia por `paciente_id`) | `Seguridad/Pertenencia.cs` | `AutorizacionIntegrationTests.cs`, `EvolucionIntegrationTests.cs` |
 | H2 (`/health` base y broker) | `RespuestaSalud`, `RabbitMqHealthCheck` | `SaludIntegrationTests.cs` |
-| M4 (Outbox transaccional) | `EfOutboxWriter`, `OutboxPublisherBackgroundService` | `AuditoriaIntegrationTests.cs` (`RegistrarPaciente_EncolaElEventoConElInstanteDelReloj`) |
+| M4 (Outbox transaccional) | `EfOutboxWriter`, `OutboxPublisherBackgroundService` | `AuditoriaIntegrationTests.cs` (`RegistrarPaciente_EncolaElEventoConElInstanteDelReloj`), `OutboxRelayIntegrationTests.cs` (tope de intentos, broker caído y dos relays concurrentes) |
 | M5, M6, M3 (Inbox y DLQ) | `ProcesadorMensajeIntegracion`, `ConsumidorEventosIntegracion` | `InboxIntegrationTests.cs` |
 | D7 (reloj inyectable) | `ZonaNegocio`, `TimeProvider` en handlers y persistencia | `ZonaNegocioTests.cs`, `AuditoriaIntegrationTests.cs` |
 | D8 (auditoría en -04:00) | `Auditoria.cs`, consultas con `ZonaNegocio.EnZona` | `AuditoriaIntegrationTests.cs` |
@@ -615,7 +616,7 @@ docker compose up -d --build
 | Cola | `ms-pacientes.eventos`, durable, enlazada a las siete routing keys consumidas |
 | DLX / DLQ (M2, M3) | `nurtricenter.events.dlx` (direct, durable) y `ms-pacientes.eventos.dlq`, enlazada con la routing key `ms-pacientes.eventos`. La cola principal declara `x-dead-letter-exchange` y `x-dead-letter-routing-key`. Un fallo transitorio se reintenta una vez; un payload que viola el contrato va directo a la DLQ |
 | Prefetch | 10 mensajes por consumidor |
-| Outbox relay (M4) | `OutboxPublisherBackgroundService`, cada 3 s, lotes de 20 ordenados por `OcurridoEn`, publisher confirms con espera de 5 s; si un mensaje falla, corta el lote y conserva el orden. `message_id` es el `Id` de la fila |
+| Outbox relay (M4) | `OutboxPublisherBackgroundService` ejecuta cada 3 s un ciclo de `ProcesadorOutbox`: en una transacción (dentro de la estrategia de ejecución de EF) toma hasta 20 pendientes (`ProcesadoEn` y `FallidoEn` nulos) ordenados por `OcurridoEn` con `UPDLOCK, READPAST, ROWLOCK`, así que con varias réplicas cada fila la publica una sola. Publisher confirms con espera de 5 s (`RabbitMqEventPublisher`, detrás de `IPublicadorOutbox`). Si el broker no responde (`AsegurarConexion`), corta el ciclo sin contar intentos. Si un mensaje falla con el broker disponible, suma un intento, guarda `UltimoError` y corta el lote para conservar el orden; al décimo intento marca `FallidoEn`, lo registra como error y sigue con el siguiente. `message_id` es el `Id` de la fila |
 | Inbox (M5) | `EventosProcesados` por `MessageId`, guardado en el mismo `SaveChanges` que el efecto; manejadores idempotentes (M6) |
 | Reconexión | El bucle del consumidor reconecta solo cada 5 s; la conexión se reabre si se cayó |
 | JWT (S2, S6) | `AddJwtBearer` valida emisor, audiencia, vida y firma con `Jwt:Secret`, `Jwt:Issuer`, `Jwt:Audience`; `ClockSkew` de 30 s; `MapInboundClaims = false`; `RoleClaimType = "rol"` |
