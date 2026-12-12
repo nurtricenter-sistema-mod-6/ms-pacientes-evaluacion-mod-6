@@ -621,7 +621,7 @@ docker compose up -d --build
 | Reconexión | El bucle del consumidor reconecta solo cada 5 s; la conexión se reabre si se cayó |
 | JWT (S2, S6) | `AddJwtBearer` valida emisor, audiencia, vida y firma con `Jwt:Secret`, `Jwt:Issuer`, `Jwt:Audience`; `ClockSkew` de 30 s; `MapInboundClaims = false`; `RoleClaimType = "rol"` |
 | Roles y pertenencia (S3, S4, S8) | Roles por acción, `FallbackPolicy` autenticada, claim `paciente_id`, un solo rol |
-| Consul (H1) | Se registra como `pacientes` al arrancar (reintento hasta 30 veces cada 5 s, sin bloquear el arranque) y se da de baja al apagarse; check HTTP a `/health` cada 10 s con timeout de 5 s, `DeregisterCriticalServiceAfter` de 1 min; etiquetas `nurtricenter` y `dotnet` |
+| Consul (H1) | Se registra como `pacientes` al arrancar (reintento hasta 30 veces cada 5 s, sin bloquear el arranque) y se da de baja al apagarse; check HTTP a `/health` cada 5 s con timeout de 3 s (R-12), `DeregisterCriticalServiceAfter` de 1 min; etiquetas `nurtricenter` y `dotnet` |
 | `/health` (H2) | Base y broker, 200 o 503, cuerpo único `{estado, componentes[]}` |
 | Reloj (D7) | `TimeProvider` inyectado; «hoy» en `America/La_Paz` (`ZonaNegocio`); sin `DateTime.Now` en la lógica |
 | Estilo de los eventos (M7) | Publica camelCase; los consumidores de este servicio solo registran el payload |
