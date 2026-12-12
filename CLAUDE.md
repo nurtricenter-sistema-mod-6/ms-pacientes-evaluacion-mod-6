@@ -122,7 +122,7 @@ Un error de negocio usa su código propio (`Domain/Errores/ErroresPaciente.cs`, 
 - M3: un fallo transitorio se reintenta una vez y después va a la DLQ; un payload que viola el contrato o que rechaza una regla de negocio (`DomainException`) va directo a la DLQ.
 - M4: el Outbox se escribe en la misma transacción que el agregado; un relay publica con publisher confirms y `message_id` es el Id de la fila. El relay toma las filas con bloqueo de fila que salta las bloqueadas (cada fila la publica una sola réplica) y aparta una fila (`FallidoEn`) tras 10 intentos fallidos con el broker disponible; una caída del broker no cuenta intentos.
 - M5: el Inbox (`message_id`) se guarda en la misma transacción que el efecto del manejador. M6: los manejadores además son idempotentes.
-- M7: Ids UUID en texto, fechas `YYYY-MM-DD`; cada evento conserva el estilo de su productor (.NET camelCase, Python snake_case) y los consumidores toleran los dos.
+- M7: Ids UUID en texto, fechas de negocio `YYYY-MM-DD` (los instantes de auditoría, timestamp ISO 8601); cada evento conserva el estilo de su productor (.NET camelCase, Python snake_case) y los consumidores toleran los dos.
 - M8: todo evento publicado tiene un consumidor con efecto o está marcado como informativo en el catálogo.
 
 **Seguridad (S).**
