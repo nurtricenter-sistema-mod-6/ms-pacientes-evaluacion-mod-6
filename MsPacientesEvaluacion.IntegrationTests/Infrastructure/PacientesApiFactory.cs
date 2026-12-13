@@ -37,6 +37,7 @@ public sealed class PacientesApiFactory : WebApplicationFactory<Program>, IAsync
         // El proveedor EventLog de Windows puede recibir logs de los servicios en segundo plano
         // después de liberar el host y romper la limpieza de la colección: los tests solo usan consola.
         builder.ConfigureLogging(logging => logging.ClearProviders().AddConsole());
+        builder.UseSetting("Jwt:Secret", TokenDePrueba.Secreto);
         builder.UseSetting("RabbitMq:Habilitado", "false");
         builder.UseSetting("ServiceDiscovery:ServiceId", "");
 

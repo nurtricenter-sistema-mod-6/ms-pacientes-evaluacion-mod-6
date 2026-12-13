@@ -9,7 +9,7 @@ services:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${PACIENTES_DB_PASSWORD:-Dev2026Pass!}
+      MSSQL_SA_PASSWORD: ${PACIENTES_DB_PASSWORD:?falta en .env (ver .env.example)}
       MSSQL_MEMORY_LIMIT_MB: "1024"
     ports:
       - "1433:1433"
@@ -30,11 +30,11 @@ services:
     restart: on-failure
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      ConnectionStrings__PacientesConnection: Server=pacientes_db,1433;Database=NurTricenterPacientes;User Id=sa;Password=${PACIENTES_DB_PASSWORD:-Dev2026Pass!};TrustServerCertificate=True
+      ConnectionStrings__PacientesConnection: Server=pacientes_db,1433;Database=NurTricenterPacientes;User Id=sa;Password=${PACIENTES_DB_PASSWORD:?falta en .env (ver .env.example)};TrustServerCertificate=True
       RabbitMq__HostName: rabbitmq
-      RabbitMq__UserName: ${RABBITMQ_USER:-guest}
-      RabbitMq__Password: ${RABBITMQ_PASSWORD:-guest}
-      Jwt__Secret: ${JWT_SECRET:-nurtricenter-secreto-compartido-2026}
+      RabbitMq__UserName: ${RABBITMQ_USER:?falta en .env (ver .env.example)}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:?falta en .env (ver .env.example)}
+      Jwt__Secret: ${JWT_SECRET:?falta en .env (ver .env.example)}
       Jwt__Issuer: ${JWT_ISSUER:-nurtricenter-gateway}
       Jwt__Audience: ${JWT_AUDIENCE:-nurtricenter-api}
       ServiceDiscovery__ServiceDiscoveryAddress: http://consul:8500

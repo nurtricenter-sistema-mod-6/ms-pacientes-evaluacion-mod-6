@@ -549,10 +549,10 @@ dotnet test --filter "Capa=Unit"                              # solo las marcada
 | Variable | Uso | Valor por defecto |
 |---|---|---|
 | `ConnectionStrings__PacientesConnection` | Cadena a SQL Server | Compose: `Server=pacientes_db,1433;Database=NurTricenterPacientes;...` (contraseña de `PACIENTES_DB_PASSWORD`) |
-| `RabbitMq__HostName`, `RabbitMq__UserName`, `RabbitMq__Password` | Broker | Compose: `rabbitmq`, `${RABBITMQ_USER:-guest}`, `${RABBITMQ_PASSWORD:-guest}` |
+| `RabbitMq__HostName`, `RabbitMq__UserName`, `RabbitMq__Password` | Broker | Compose: `rabbitmq`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` del `.env` (obligatorias) |
 | `RabbitMq__Exchange`, `RabbitMq__Cola` | Exchange y cola | `nurtricenter.events`, `ms-pacientes.eventos` (`appsettings.json` y `RabbitMqOptions`) |
 | `RabbitMq__Habilitado` | `false` apaga el relay y el consumidor (tests) | `true` (`RabbitMqOptions`; el compose no lo fija) |
-| `Jwt__Secret`, `Jwt__Issuer`, `Jwt__Audience` | Validación del token (S6) | Compose: `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, con `nurtricenter-secreto-compartido-2026`, `nurtricenter-gateway`, `nurtricenter-api` si faltan |
+| `Jwt__Secret`, `Jwt__Issuer`, `Jwt__Audience` | Validación del token (S6) | Compose: `JWT_SECRET` (obligatorio, sin valor por defecto: R-8), `JWT_ISSUER`, `JWT_AUDIENCE`. `appsettings.json` no trae secreto: sin `Jwt:Secret` el servicio no arranca; `appsettings.Development.json` trae uno de desarrollo |
 | `ServiceDiscovery__ServiceDiscoveryAddress`, `__Host`, `__Port`, `__ServiceId` | Consul | Compose: `http://consul:8500`, vacío (usa la IP del contenedor), `8080`, `pacientes` |
 | `Database__MigrarAlArrancar` | `false` omite las migraciones | `true` (en el código; el compose no lo fija) |
 

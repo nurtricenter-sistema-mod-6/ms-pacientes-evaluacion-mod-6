@@ -19,26 +19,74 @@ El diseño completo (modelo, invariantes, errores, persistencia, mensajería) es
 .NET 8, ASP.NET Core, MediatR 12.5.0 (CQRS), EF Core 8 sobre SQL Server 2022, JWT con roles,
 RabbitMQ.Client y Consul.
 
-## Ejecución
+## Cómo levantarlo
 
-```powershell
-docker compose up -d --build          # pacientes_db (SQL Server) y pacientes_api (5144 -> 8080)
-dotnet run --project MsPacientesEvaluacion.Api   # local, con appsettings.json
+Guía autosuficiente: sirve igual en el monorepo y con este servicio como repositorio propio (Módulo 6).
+
+**Requisitos.** Docker con Compose v2; para desarrollar, .NET 8 SDK. La infraestructura común (Consul,
+RabbitMQ, el API Gateway y la red externa `nurtricenter_net`) la levanta el repositorio `ms-api-gateway`
+(`docker compose up -d --build` allí, o el sistema completo con `scripts/levantar.ps1`).
+
+**1. Secretos (`.env`, S6).** Nada se versiona ni tiene valor por defecto: sin `.env` el compose no arranca.
+En el monorepo, `pwsh -File ms-api-gateway/scripts/generar-env.ps1` lo escribe. A mano:
+
+```bash
+cp .env.example .env
 ```
 
-El compose usa la red externa `nurtricenter_net`, donde ya deben estar Consul, RabbitMQ y el API Gateway.
-La configuración se lee de `ConnectionStrings:PacientesConnection`, `RabbitMq:*`, `ServiceDiscovery:*` y
-`Jwt:*` (variables con doble guion bajo; detalle en `docs/DESIGN.md` §17). Las migraciones se aplican al
-arrancar (`Database:MigrarAlArrancar`, `true` por defecto).
+| Variable | Origen |
+|---|---|
+| `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE` | Copiar del `.env` de `ms-api-gateway`: deben ser idénticas en todo el sistema |
+| `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | Copiar del `.env` de `ms-api-gateway` (el usuario lo crea RabbitMQ al iniciar su volumen) |
+| `PACIENTES_DB_PASSWORD` | Propia: letras y dígitos, por ejemplo `openssl rand -base64 24 \| tr -dc A-Za-z0-9` |
+
+La base fija su contraseña al crear el volumen: si se cambia `PACIENTES_DB_PASSWORD`, hay que recrear el volumen
+(`docker compose down -v`, borra los datos).
+
+**2. Docker.**
+
+```bash
+docker compose up -d --build   # pacientes_db (SQL Server 2022, host 1433) y la API en el host 5144
+```
+
+El servicio se registra en Consul como `pacientes` y se usa por el gateway: `http://localhost:5000/pacientes/...`
+con un token de `POST /auth/login` (claves demo `CLAVE_<ROL>` del `.env` del gateway). El puerto 5144 queda solo
+para depurar; también exige token (S2).
+
+**3. En el equipo (desarrollo).**
+
+```bash
+docker compose up -d pacientes_db
+export ConnectionStrings__PacientesConnection="Server=localhost,1433;Database=NurTricenterPacientes;User Id=sa;Password=<PACIENTES_DB_PASSWORD>;TrustServerCertificate=True"   # PowerShell: $env:ConnectionStrings__PacientesConnection = "..."
+dotnet run --project MsPacientesEvaluacion.Api   # Development: appsettings.Development.json trae un Jwt:Secret de desarrollo
+```
+
+El secreto de `appsettings.Development.json` coincide con el del gateway en Development; los tokens del gateway en
+Docker se firman con el `JWT_SECRET` del `.env` (para probarlos en el host: `export Jwt__Secret=<JWT_SECRET>`).
+
+**4. Tests.** No necesitan `.env`: inyectan su propio secreto de prueba.
+
+```bash
+dotnet test MsPacientesEvaluacion.Tests             # unitarias y contrato de eventos, sin Docker
+dotnet test MsPacientesEvaluacion.IntegrationTests  # SQL Server real con Testcontainers: necesita Docker
+```
+
+**5. CI/CD.** El pipeline corre los tests sin secretos y, para desplegar, inyecta como secretos del repositorio
+`JWT_SECRET`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` y `PACIENTES_DB_PASSWORD` (los mismos nombres del `.env`); `JWT_ISSUER` y
+`JWT_AUDIENCE` pueden ser variables comunes.
+**Migraciones.** Se aplican al arrancar (`Database:MigrarAlArrancar`, `true` por defecto). Para crear una:
 
 ```powershell
 dotnet ef migrations add <Nombre> --project MsPacientesEvaluacion.Infrastructure --startup-project MsPacientesEvaluacion.Api
 ```
 
+La configuración se lee de `ConnectionStrings:PacientesConnection`, `RabbitMq:*`, `ServiceDiscovery:*` y `Jwt:*`
+(variables con doble guion bajo; detalle en `docs/DESIGN.md` §17).
+
 ## Usuarios de prueba
 
 El servicio no emite tokens. El login es `POST /auth/login` del API Gateway (puerto 5000), con los
-usuarios demo `admin`, `nutricionista`, `paciente`, `cocina` y `repartidor`.
+usuarios demo `admin`, `nutricionista`, `paciente`, `cocina` y `repartidor` (claves `CLAVE_<ROL>` del `.env` del gateway).
 
 ## Endpoints y roles
 
