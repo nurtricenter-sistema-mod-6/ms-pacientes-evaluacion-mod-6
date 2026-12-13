@@ -10,7 +10,7 @@ reúne las reglas comunes del sistema que aplican a este repositorio y las regla
 | `CLAUDE.md` (este) | Reglas comunes del sistema (§5) y reglas de trabajo. Manda sobre `docs/DESIGN.md` |
 | `docs/DESIGN.md` | Cómo está hecho el servicio, en 21 secciones: modelo, invariantes (§6), errores (§13), eventos (§9) |
 | `README.md` | Resumen: ejecución, endpoints y roles |
-| `INCOHERENCIAS.md` (raíz del monorepo) | Registro global de contradicciones. Solo existe desde la primera (§4) |
+| `INCOHERENCIAS.md` (raíz del repo `nurtricenter-sistema-mod-6`) | Registro global de contradicciones. Solo existe desde la primera (§4) |
 
 - **El código es la verdad cuando un documento lo contradice (G3).** Se corrige uno de los dos; nunca quedan distintos.
 - **Los contratos de integración son comunes al sistema (G1, G2).** Se cambian en este orden: catálogo de eventos, productor, consumidores. Ningún payload publicado cambia sin coordinarlo con los equipos consumidores.
@@ -43,7 +43,7 @@ dotnet ef migrations add <Nombre> --project MsPacientesEvaluacion.Infrastructure
 docker compose up -d --build                        # necesita la red externa nurtricenter_net (Consul, RabbitMQ, gateway)
 ```
 
-Las migraciones se aplican al arrancar. Las pruebas e2e del sistema viven en el repositorio del gateway.
+Las migraciones se aplican al arrancar. Las pruebas e2e del sistema viven en el repositorio de sistema `nurtricenter-sistema-mod-6`.
 
 ## 4. Cómo trabajamos
 
@@ -60,7 +60,7 @@ Si dos fuentes se contradicen (documento contra documento, o documento contra c�
 
 1. No la resuelvas por tu cuenta ni elijas la opción que te parezca mejor.
 2. No escribas código que dependa del punto en disputa; si podés avanzar con otra parte, seguí y dejalo aislado.
-3. Registrala con la skill `/incoherencia`. La primera vez crea el `INCOHERENCIAS.md` global de la raíz del monorepo `api-integracion` (fuera del monorepo, el de la raíz de este repositorio), con la plantilla, y la entrada `INC-1` en estado `ABIERTA`.
+3. Registrala con la skill `/incoherencia`. La primera vez crea el `INCOHERENCIAS.md` global del repositorio de sistema `nurtricenter-sistema-mod-6` (clonado al lado de este: `../nurtricenter-sistema-mod-6/INCOHERENCIAS.md`), con la plantilla, y la entrada `INC-1` en estado `ABIERTA`.
 4. Empezá la respuesta con `⚠ INC-<n>`, con las opciones y tu recomendación.
 5. Solo el usuario decide. Cuando decida, se anota su decisión en la entrada y pasa a `RESUELTA`.
 
