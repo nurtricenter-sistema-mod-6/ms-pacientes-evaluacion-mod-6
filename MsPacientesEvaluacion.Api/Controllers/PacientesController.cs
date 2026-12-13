@@ -9,6 +9,7 @@ using MsPacientesEvaluacion.Application.Commands.RegistrarConsultaInicial;
 using MsPacientesEvaluacion.Application.Commands.RegistrarEvaluacion;
 using MsPacientesEvaluacion.Application.Commands.RegistrarPaciente;
 using MsPacientesEvaluacion.Application.Queries.ListarPacientes;
+using MsPacientesEvaluacion.Application.Queries.ObtenerEntregasPaciente;
 using MsPacientesEvaluacion.Application.Queries.ObtenerEvolucionPaciente;
 using MsPacientesEvaluacion.Application.Queries.ObtenerPacientePorId;
 
@@ -64,6 +65,17 @@ public class PacientesController : ControllerBase
             return RecursoAjeno();
 
         return Ok(await _mediator.Send(new ObtenerEvolucionPacienteQuery(id)));
+    }
+
+    // R-4: historial de entregas del catering (constancia o incidencia); el paciente solo ve el suyo (S4).
+    [HttpGet("{id}/entregas")]
+    [Authorize(Roles = Roles.ClinicosYPaciente)]
+    public async Task<IActionResult> ObtenerEntregas(Guid id)
+    {
+        if (!Pertenencia.PuedeAcceder(User, id))
+            return RecursoAjeno();
+
+        return Ok(await _mediator.Send(new ObtenerEntregasPacienteQuery(id)));
     }
 
     [HttpPost("{id}/consulta-inicial")]

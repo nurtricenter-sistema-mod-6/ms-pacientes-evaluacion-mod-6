@@ -93,6 +93,25 @@ public sealed class ConsumidorEventosIntegracion : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Routing keys que este servicio consumía y dejó de consumir (R-4: antes iban a una bitácora de log).
+    /// La cola es durable y sus bindings sobreviven al despliegue: se desenlazan al arrancar para que esos
+    /// eventos no lleguen sin manejador y caigan a la DLQ. Desenlazar un binding que no existe no falla.
+    /// </summary>
+    public static readonly IReadOnlyList<string> RoutingKeysRetiradas = new[]
+    {
+        "orden.cancelada", "servicio.contratado", "contrato.cancelado", "contrato.completado", "calendario.completado",
+    };
+
+    public static void Enlazar(IModel channel, string cola, string exchange, IReadOnlyList<string> routingKeys)
+    {
+        foreach (var retirada in RoutingKeysRetiradas.Except(routingKeys))
+            channel.QueueUnbind(cola, exchange, retirada, null);
+
+        foreach (var routingKey in routingKeys)
+            channel.QueueBind(cola, exchange, routingKey, null);
+    }
+
     private IReadOnlyList<string> ObtenerRoutingKeys()
     {
         using var scope = _scopeFactory.CreateScope();
@@ -120,8 +139,7 @@ public sealed class ConsumidorEventosIntegracion : BackgroundService
             ["x-dead-letter-routing-key"] = _options.Cola,
         });
 
-        foreach (var routingKey in routingKeys)
-            channel.QueueBind(_options.Cola, _options.Exchange, routingKey);
+        Enlazar(channel, _options.Cola, _options.Exchange, routingKeys);
     }
 
     private async Task ProcesarAsync(IModel channel, BasicDeliverEventArgs ea, CancellationToken stoppingToken)

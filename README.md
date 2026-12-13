@@ -100,6 +100,7 @@ endpoint que no declare roles, así que un endpoint nuevo nunca queda abierto po
 | `GET /api/pacientes` | admin, nutricionista |
 | `GET /api/pacientes/{id}` | admin, nutricionista, paciente (solo el propio) |
 | `GET /api/pacientes/{id}/evolucion` | admin, nutricionista, paciente (solo el propio) |
+| `GET /api/pacientes/{id}/entregas` | admin, nutricionista, paciente (solo el propio) |
 | `POST /api/pacientes/{id}/consulta-inicial` | admin, nutricionista |
 | `POST /api/pacientes/{id}/evaluaciones` | admin, nutricionista |
 | `POST /api/pacientes/{id}/asignar-nutricionista` | admin |
@@ -132,6 +133,13 @@ evaluaciones ordenadas por `fecha` ascendente, cada una con `fecha`, `peso`, `me
 `adherencia`, `observaciones` y `tendencia` respecto de la anterior (`MEJORA` si bajó el peso, `ESTABLE` si
 no cambió, `RETROCESO` si subió; `null` en la primera). La tendencia la calcula el dominio
 (`Paciente.EvolucionDeMediciones`). Sin consulta inicial, `consultaInicial` es `null`.
+
+## Historial de entregas
+
+`GET /api/pacientes/{id}/entregas` devuelve las entregas del catering, la más reciente primero: una por parada
+de ruta, con `resultado` `ENTREGADA` (y su `constancia { tipo, receptorNombre, urlEvidencia }`) o `INCIDENCIA`
+(y su `incidencia { motivo, descripcion, urlFoto }`), y `fechaHora` en -04:00. Lo alimentan los eventos
+`entrega.confirmada` e `incidencia_entrega.registrada` de ms-logistica (read model `HistorialEntregas`, R-4).
 
 ## Salud
 

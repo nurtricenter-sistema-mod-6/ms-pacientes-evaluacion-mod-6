@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MsPacientesEvaluacion.Application.ReadModels;
 using MsPacientesEvaluacion.Domain.Aggregates;
 using MsPacientesEvaluacion.Domain.Enums;
 using MsPacientesEvaluacion.Domain.ValueObjects;
@@ -19,6 +20,7 @@ public class PacientesDbContext : DbContext
     public DbSet<Paciente> Pacientes => Set<Paciente>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<EventoProcesado> EventosProcesados => Set<EventoProcesado>();
+    public DbSet<EntregaPaciente> HistorialEntregas => Set<EntregaPaciente>();
 
     // D8: las fechas de auditoría las fija la persistencia, nunca el handler.
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -38,6 +40,7 @@ public class PacientesDbContext : DbContext
         ConfigurarPaciente(modelBuilder);
         ConfigurarOutboxMessage(modelBuilder);
         ConfigurarEventoProcesado(modelBuilder);
+        ConfigurarHistorialEntregas(modelBuilder);
     }
 
     private static void ConfigurarPaciente(ModelBuilder modelBuilder)
@@ -180,6 +183,26 @@ public class PacientesDbContext : DbContext
             entity.Property(e => e.RoutingKey).IsRequired().HasMaxLength(200);
             entity.Property(e => e.Payload).IsRequired();
             entity.Property(e => e.RecibidoEn).IsRequired();
+        });
+    }
+
+    // R-4: read model del historial de entregas, una fila por parada (clave natural de logística).
+    private static void ConfigurarHistorialEntregas(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<EntregaPaciente>(entity =>
+        {
+            entity.ToTable("HistorialEntregas");
+
+            entity.HasKey(e => e.ParadaId);
+            entity.Property(e => e.ParadaId).ValueGeneratedNever();
+            entity.Property(e => e.Resultado).IsRequired().HasMaxLength(20);
+            // Los enums del productor tienen tope (los valida PayloadEvento); los textos libres no,
+            // igual que en ms-logistica: un texto largo nunca debe dejar una entrega fuera del historial.
+            entity.Property(e => e.ConstanciaTipo).HasMaxLength(EntregaPaciente.LongitudMaximaEnum);
+            entity.Property(e => e.Motivo).HasMaxLength(EntregaPaciente.LongitudMaximaEnum);
+            entity.Property<DateTimeOffset>(Auditoria.Creacion).IsRequired();      // D8
+            entity.Property<DateTimeOffset>(Auditoria.Modificacion).IsRequired();
+            entity.HasIndex(e => new { e.PacienteId, e.FechaHora });
         });
     }
 }

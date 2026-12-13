@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
 using MsPacientesEvaluacion.Application.Interfaces;
 using MsPacientesEvaluacion.Application.IntegrationEvents.Manejadores;
 using MsPacientesEvaluacion.Infrastructure.Inbox;
@@ -48,18 +47,12 @@ public static class DependencyInjection
         services.AddScoped<IReceivedIntegrationEventsStore, EfReceivedIntegrationEventsStore>();
         services.AddScoped<ProcesadorMensajeIntegracion>();
         services.AddHostedService<ConsumidorEventosIntegracion>();
-        AgregarBitacora(services, "orden.cancelada", "Orden de producción cancelada (ms-produccion-alimentos)");
-        AgregarBitacora(services, "servicio.contratado", "Servicio contratado por el paciente (ms-contratos-facturacion)");
-        AgregarBitacora(services, "contrato.cancelado", "Contrato cancelado (ms-contratos-facturacion)");
-        AgregarBitacora(services, "contrato.completado", "Contrato completado (ms-contratos-facturacion)");
-        AgregarBitacora(services, "entrega.confirmada", "Entrega confirmada con constancia (ms-logistica-entrega)");
-        AgregarBitacora(services, "incidencia_entrega.registrada", "Incidencia de entrega (ms-logistica-entrega)");
-        AgregarBitacora(services, "calendario.completado", "Período de catering completado (ms-catering)");
+        // R-4: las entregas e incidencias de ms-logistica alimentan el historial del paciente. Los demás
+        // eventos que antes solo iban al log son informativos para este servicio (M8) y no se enlazan.
+        services.AddScoped<IHistorialEntregasStore, HistorialEntregasStore>();
+        services.AddScoped<IManejadorEventoIntegracion, EntregaConfirmadaManejador>();
+        services.AddScoped<IManejadorEventoIntegracion, IncidenciaEntregaRegistradaManejador>();
 
         return services;
     }
-
-    private static void AgregarBitacora(IServiceCollection services, string routingKey, string descripcion) =>
-        services.AddScoped<IManejadorEventoIntegracion>(sp =>
-            new BitacoraEventoManejador(routingKey, descripcion, sp.GetRequiredService<ILogger<BitacoraEventoManejador>>()));
 }

@@ -25,7 +25,7 @@ reúne las reglas comunes del sistema que aplican a este repositorio y las regla
 | Base | SQL Server propia, `NurTricenterPacientes` |
 | Cola (M1, M2) | `ms-pacientes.eventos`, con DLQ `ms-pacientes.eventos.dlq` |
 | Publica | `paciente.registrado` y `evaluacion.registrada` (`tipo` siempre `"CONTROL"`), con Outbox |
-| Consume | Siete eventos de otros servicios, solo para bitácora (inbox, sin efecto) |
+| Consume | `entrega.confirmada` e `incidencia_entrega.registrada` (ms-logistica): read model `HistorialEntregas` (R-4), expuesto en `GET /api/pacientes/{id}/entregas` |
 
 Capas: `Domain` ← `Application` ← `Infrastructure` / `Api`.
 - Domain no importa ORM, web, broker ni MediatR; Application no usa EF Core (A2). Lo vigila `Tests/Arquitectura/CapasTests.cs`.

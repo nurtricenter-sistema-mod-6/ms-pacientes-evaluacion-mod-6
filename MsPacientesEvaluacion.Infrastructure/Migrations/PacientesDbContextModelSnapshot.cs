@@ -22,6 +22,61 @@ namespace MsPacientesEvaluacion.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("MsPacientesEvaluacion.Application.ReadModels.EntregaPaciente", b =>
+                {
+                    b.Property<Guid>("ParadaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ConstanciaTipo")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Descripcion")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("FechaHora")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("FechaModificacion")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("PacienteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PaqueteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ReceptorNombre")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("RutaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("UrlEvidencia")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UrlFoto")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("ParadaId");
+
+                    b.HasIndex("PacienteId", "FechaHora");
+
+                    b.ToTable("HistorialEntregas", (string)null);
+                });
+
             modelBuilder.Entity("MsPacientesEvaluacion.Domain.Aggregates.Paciente", b =>
                 {
                     b.Property<Guid>("Id")
