@@ -64,16 +64,12 @@ dotnet run --project MsPacientesEvaluacion.Api   # Development: appsettings.Deve
 El secreto de `appsettings.Development.json` coincide con el del gateway en Development; los tokens del gateway en
 Docker se firman con el `JWT_SECRET` del `.env` (para probarlos en el host: `export Jwt__Secret=<JWT_SECRET>`).
 
-**4. Tests.** No necesitan `.env`: inyectan su propio secreto de prueba.
+**4. Tests.** No necesitan `.env`: inyectan su propio secreto de prueba (comandos en [Tests](#tests)).
 
-```bash
-dotnet test MsPacientesEvaluacion.Tests             # unitarias y contrato de eventos, sin Docker
-dotnet test MsPacientesEvaluacion.IntegrationTests  # SQL Server real con Testcontainers: necesita Docker
-```
-
-**5. CI/CD.** El pipeline corre los tests sin secretos y, para desplegar, inyecta como secretos del repositorio
+**5. CI/CD.** Un pipeline corre los tests sin secretos y, para desplegar, inyecta como secretos del repositorio
 `JWT_SECRET`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` y `PACIENTES_DB_PASSWORD` (los mismos nombres del `.env`); `JWT_ISSUER` y
 `JWT_AUDIENCE` pueden ser variables comunes.
+
 **Migraciones.** Se aplican al arrancar (`Database:MigrarAlArrancar`, `true` por defecto). Para crear una:
 
 ```powershell
@@ -161,5 +157,5 @@ dotnet test MsPacientesEvaluacion.IntegrationTests  # requiere Docker: SQL Serve
 
 Los tests de integración levantan su propio contenedor `mcr.microsoft.com/mssql/server:2022-latest`,
 aplican las migraciones reales y no borran ni truncan datos: cada test crea sus pacientes. No hay pact
-HTTP (ningún servicio consume este HTTP, A4); los dos eventos publicados se prueban en
-`MsPacientesEvaluacion.Tests/Contrato/EventosPublicadosContractTests.cs`.
+HTTP (ningún servicio consume este HTTP, A4); los eventos publicados y consumidos tienen tests de contrato en
+`MsPacientesEvaluacion.Tests/Contrato/`. Clases y cobertura en [`docs/DESIGN.md` §15](docs/DESIGN.md#15-plan-de-pruebas).

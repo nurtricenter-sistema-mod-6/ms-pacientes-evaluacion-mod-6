@@ -69,6 +69,9 @@ No decide nada de contratos, planes, producción ni entrega.
 | Tendencia | `MEJORA` (bajó el peso), `ESTABLE` (igual) o `RETROCESO` (subió) respecto de la evaluación anterior; `null` en la primera | `EvaluacionSeguimiento.CompararConAnterior` |
 | Plan | Plan nutricional (BC2) al que corresponde una evaluación; aquí solo su `PlanId` | `EvaluacionSeguimiento.PlanId` |
 | Control | Tipo con que se publica toda evaluación de seguimiento | constante `"CONTROL"` |
+| Historial de entregas | Entregas del catering al paciente, una por parada de ruta de logística, con su constancia o incidencia (R-4) | read model `EntregaPaciente`, tabla `HistorialEntregas` |
+| Constancia | Prueba de una entrega confirmada: tipo, nombre del receptor y URL de la evidencia | `ConstanciaEntregaDto` |
+| Incidencia | Entrega fallida: motivo, descripción y URL de la foto | `IncidenciaEntregaDto` |
 
 ## 4. Historias de usuario / casos de uso
 
@@ -210,6 +213,14 @@ Los ids tipados (`PacienteId`, `ConsultaId`, `EvaluacionId`, `AnamnesisId`) son 
 | `EstadoPaciente` | Enum | `Activo`, `EnEvaluacion`, `Inactivo` (se guarda como texto) |
 | `NivelAdherencia` | Enum | `Alta`, `Media`, `Baja` (se guarda como texto) |
 
+**Read model del historial de entregas (R-4).** No es parte del agregado ni del dominio: vive en Application (`Application/ReadModels/EntregaPaciente.cs`) porque solo refleja hechos de logística.
+
+| Elemento | Notas |
+|---|---|
+| `EntregaPaciente` | Una fila por `ParadaId`. Se crea con `Entrega(...)` (resultado `ENTREGADA`, con constancia) o `Incidencia(...)` (resultado `INCIDENCIA`, con motivo, descripción y `urlFoto` opcional). Constantes `Entregada`, `ConIncidencia` y `LongitudMaximaEnum` (50) |
+| `ActualizarSiEsPosterior(otro)` | Toma todo el contenido de un hecho de la misma parada con `FechaHora` estrictamente posterior y devuelve `true`; un hecho igual o anterior no cambia nada (M6) |
+| `IHistorialEntregasStore` | Puerto de Application: `ExistePacienteAsync`, `ObtenerAsync(paradaId)`, `Agregar`. No guarda (M5). Adaptador: `Infrastructure/Persistence/Repositories/HistorialEntregasStore.cs` |
+
 **Creación.** El agregado y sus entidades tienen constructores privados: la única forma de crear una instancia es el método de fábrica estático (`Paciente.Registrar`, `ConsultaInicial.Registrar`, `Anamnesis.Registrar`, `EvaluacionSeguimiento.Registrar`, `Crear` en los objetos de valor), que valida antes de construir. Un segundo constructor privado sin parámetros, con `= null!` en las referencias, solo lo usa EF Core para materializar desde la base.
 
 ## 6. Invariantes
@@ -235,6 +246,8 @@ Cada una lanza `DomainException(codigo, mensaje, TipoError)` con el código de �
 | I15 | La tendencia de una evaluación compara su peso con el de la anterior ordenada por fecha; la primera no tiene tendencia | «Medir la evolución del paciente» | `Paciente.EvolucionDeMediciones`, `EvaluacionSeguimiento.CompararConAnterior` |
 | I16 | Un id vacío o mal formado es `ID_INVALIDO` con el nombre del campo, no un 404 (D2.1) | — | `Domain/ValueObjects/PacienteId.cs`, `Api/Program.cs` (`InvalidModelStateResponseFactory`) |
 | I17 | La fecha de creación y modificación las fija la persistencia, nunca el handler (D8) | — | `Infrastructure/Persistence/Auditoria.cs` |
+
+Las reglas del historial de entregas no son invariantes del agregado sino del read model: solo pacientes conocidos, una fila por parada y gana el hecho más reciente. Viven en `Application/IntegrationEvents/Manejadores/HistorialEntregas.cs` (`RegistrarAsync`) y `EntregaPaciente.ActualizarSiEsPosterior` (§9).
 
 ## 7. Máquinas de estado
 
@@ -278,16 +291,17 @@ Estilo: camelCase y enums como texto (`Infrastructure/Messaging/JsonEventos.cs`,
 
 ### Consumidos (R-4)
 
-Dos eventos de ms-logistica alimentan el **historial de entregas** del paciente, un read model (no un agregado) con una fila por parada en la tabla `HistorialEntregas` (§14). Los manejadores viven en `Application/IntegrationEvents/Manejadores/`, leen el payload con `PayloadEvento` (camelCase y snake_case, M7) y escriben por el puerto `IHistorialEntregasStore`, que no guarda: el cambio se confirma con la fila del inbox en un solo `SaveChanges` (M5).
+Dos eventos de ms-logistica alimentan el **historial de entregas** del paciente, un read model (no un agregado) con una fila por parada en la tabla `HistorialEntregas` (§14). Los manejadores (`IManejadorEventoIntegracion`) viven en `Application/IntegrationEvents/Manejadores/` y comparten `HistorialEntregas.RegistrarAsync`: comprueban que el paciente exista, agregan la fila o llaman a `ActualizarSiEsPosterior`. Leen el payload con `PayloadEvento` y escriben por el puerto `IHistorialEntregasStore`, que no guarda: el cambio se confirma con la fila del inbox en un solo `SaveChanges` (M5).
 
 | Routing key | Origen | Manejador | Efecto |
 |---|---|---|---|
 | `entrega.confirmada` | logistica | `EntregaConfirmadaManejador` | La parada queda `ENTREGADA` con su constancia (`tipo`, `receptorNombre`, `urlEvidencia`, `fechaHora`) |
-| `incidencia_entrega.registrada` | logistica | `IncidenciaEntregaRegistradaManejador` | La parada queda `INCIDENCIA` con `motivo`, `descripcion`, `urlFoto` y `fechaHora` |
+| `incidencia_entrega.registrada` | logistica | `IncidenciaEntregaRegistradaManejador` | La parada queda `INCIDENCIA` con `motivo`, `descripcion` (vacía si falta), `urlFoto` (opcional) y `fechaHora` |
 
 - **Contrato (M3).** `paradaId`, `rutaId`, `paqueteId` y `pacienteId` son obligatorios y no pueden ser `Guid.Empty` (D6); la constancia exige `tipo`, `receptorNombre`, `urlEvidencia` y `fechaHora`, y la incidencia `motivo` y `fechaHora`. Un campo ausente o ilegible lanza `ArgumentException` y un paciente que este servicio no conoce, `DomainException` `PACIENTE_NO_ENCONTRADO`: los dos van directo a la DLQ, sin fila de historial ni de inbox.
 - **Idempotencia (M6).** Una parada, una fila: el mismo hecho con otro `message_id` no la cambia. Logística permite confirmar una parada que antes tuvo una incidencia, así que la fila refleja el hecho con la `fechaHora` más reciente, sin importar el orden de llegada (`EntregaPaciente.ActualizarSiEsPosterior`). Un instante sin zona (el `DateTime` UTC del productor .NET) se lee como UTC.
-- **Informativos para pacientes (M8).** `orden.cancelada`, `servicio.contratado`, `contrato.cancelado`, `contrato.completado` y `calendario.completado` ya no se consumen (antes solo iban a una bitácora de log). La cola es durable y sus bindings sobreviven a un despliegue, así que el consumidor los desenlaza al arrancar (`ConsumidorEventosIntegracion.RoutingKeysRetiradas`, `Enlazar`); si no, esos eventos llegarían sin manejador y caerían a la DLQ.
+- **`PayloadEvento` (M7, D6).** Busca cada campo en camelCase y, si no está, en snake_case. `Id` exige un `Guid` legible distinto de `Guid.Empty`; `Texto`, un texto no vacío; `Enumerado`, un texto de hasta 50 caracteres; `Instante`, un `DateTimeOffset`; `Objeto`, un objeto anidado (`constancia`). Un payload que no es un objeto JSON, o un campo obligatorio ausente o ilegible, lanza `ArgumentException`.
+- **Routing keys retiradas (M8).** `orden.cancelada`, `servicio.contratado`, `contrato.cancelado`, `contrato.completado` y `calendario.completado` no se consumen: son informativos para pacientes. La cola es durable y sus bindings sobreviven a un despliegue, así que al declarar la topología `ConsumidorEventosIntegracion.Enlazar` desenlaza (`QueueUnbind`) las de `RoutingKeysRetiradas` que no tengan manejador y enlaza las de los manejadores registrados; si no, esos eventos llegarían sin manejador y caerían a la DLQ. Desenlazar un binding que no existe no falla, y una clave que vuelva a tener manejador no se desenlaza (`TopologiaConsumidorTests`).
 - **Textos.** `tipo` y `motivo` son enums del productor: uno de más de 50 caracteres viola el contrato (`ArgumentException`, DLQ directa). Receptor, descripción y URLs se guardan sin límite, como en ms-logistica: un texto largo nunca deja una entrega fuera del historial.
 
 ### Idempotencia y fallos
@@ -312,12 +326,15 @@ MediatR 12.5.0. `Program.cs` escanea dos ensamblados: Application (comandos) e I
 | Consulta | `ListarPacientesQuery` | `List<PacienteDto>` | `Infrastructure/Queries/ListarPacientesQueryHandler.cs` |
 | Consulta | `ObtenerPacientePorIdQuery` | `PacienteDetalleDto` | `Infrastructure/Queries/ObtenerPacientePorIdQueryHandler.cs` |
 | Consulta | `ObtenerEvolucionPacienteQuery` | `EvolucionPacienteDto` | `Infrastructure/Queries/ObtenerEvolucionPacienteQueryHandler.cs` |
+| Consulta | `ObtenerEntregasPacienteQuery` | `HistorialEntregasDto` | `Infrastructure/Queries/ObtenerEntregasPacienteQueryHandler.cs` |
 
 - Los comandos cargan el agregado con `IPacienteRepository.ObtenerPorId`, ejecutan el método del dominio y confirman con `IUnitOfWork.GuardarCambios` (un agregado por transacción, D3).
 - **Unidad de trabajo.** El repositorio no expone `GuardarCambios`: lo llama el handler una sola vez al final. Repositorio, Outbox y `UnitOfWork` comparten el mismo `PacientesDbContext` del scope de la petición, así que un único `SaveChangesAsync` confirma agregado y mensaje en una transacción.
 - Las consultas usan `AsNoTracking()` y comparan el id tipado completo (`p.Id == pacienteId`), nunca `.Valor`. Las fechas de auditoría son propiedades sombra: se leen con `EF.Property` y se convierten a UTC-4 con `ZonaNegocio.EnZona`.
 - El listado y el detalle proyectan directo al DTO con `Select` (EF trae solo las columnas necesarias y no carga el agregado). La evolución sí carga el agregado, porque la tendencia es lógica de dominio, y lee las fechas de auditoría en una segunda consulta proyectada.
 - La tendencia de la evolución la calcula el dominio, no la consulta (`Paciente.EvolucionDeMediciones`); el handler solo agrega las fechas de auditoría.
+- El historial de entregas primero comprueba que el paciente exista (si no, 400 `PACIENTE_NO_ENCONTRADO`) y después lee `HistorialEntregas` sin seguimiento, ordenado por `FechaHora` descendente, con `FechaHora` y auditoría en -04:00.
+- Los eventos consumidos no pasan por MediatR: el consumidor despacha al `IManejadorEventoIntegracion` de su routing key (§9).
 - No hay pipeline de validación ni de transacciones: la validación vive en el dominio y en los objetos de valor.
 
 ## 11. API REST
@@ -335,7 +352,7 @@ Autenticación por defecto (S2, S8): `FallbackPolicy` que exige usuario autentic
 | POST | `/api/pacientes/{id}/evaluaciones` | admin, nutricionista | `PacienteDetalleDto` | 400 `PESO_INVALIDO`, `CINTURA_INVALIDA`, `CADERA_INVALIDA`, `IMC_INVALIDO`, `ADHERENCIA_INVALIDA`, `ID_INVALIDO` (planId vacío), `PACIENTE_NO_ENCONTRADO`; 409 `CONSULTA_INICIAL_REQUERIDA`, `PACIENTE_INACTIVO` |
 | POST | `/api/pacientes/{id}/asignar-nutricionista` | admin | `PacienteDetalleDto` | 400 `ID_INVALIDO`, `PACIENTE_NO_ENCONTRADO`; 409 `PACIENTE_INACTIVO` |
 | POST | `/api/pacientes/{id}/desactivar` | admin | `PacienteDetalleDto` | 400 `PACIENTE_NO_ENCONTRADO`; 409 `PACIENTE_YA_INACTIVO` |
-| GET | `/api/integracion/eventos-recibidos?cantidad=1..200` | admin | `ReceivedIntegrationEvent[]` (`cantidad` por defecto 20) | 400 `CANTIDAD_DE_EVENTOS_INVALIDA` |
+| GET | `/api/integracion/eventos-recibidos?cantidad=1..200` | admin | `ReceivedIntegrationEvent[]` (`messageId`, `routingKey`, `recibidoEn`, `payload`), los más recientes del inbox primero; `cantidad` por defecto 20 | 400 `CANTIDAD_DE_EVENTOS_INVALIDA` |
 | GET | `/health` | anónimo | Ver abajo | — |
 
 **Escrituras (A5).** Las cinco escrituras responden **200 con el paciente** tal como lo devuelve `GET /api/pacientes/{id}` (`PacienteComoSuGet`): nunca 201 ni 204.
@@ -415,6 +432,23 @@ sequenceDiagram
     API-->>G: 200 EvolucionPacienteDto
 ```
 
+### Historial de entregas (R-4)
+
+```mermaid
+sequenceDiagram
+    participant MQ as ms-pacientes.eventos
+    participant P as ProcesadorMensajeIntegracion
+    participant M as EntregaConfirmadaManejador / IncidenciaEntregaRegistradaManejador
+    participant S as HistorialEntregasStore
+    participant DB as SQL Server
+    MQ->>P: entrega.confirmada o incidencia_entrega.registrada
+    P->>M: ManejarAsync(payload)
+    M->>M: PayloadEvento (camelCase o snake_case), o ArgumentException ⇒ DLQ
+    M->>S: ExistePacienteAsync, o PACIENTE_NO_ENCONTRADO ⇒ DLQ
+    M->>S: ObtenerAsync(paradaId): Agregar, o ActualizarSiEsPosterior
+    P->>DB: fila del historial + fila del inbox (un SaveChanges)
+```
+
 ### Consumo con Inbox y DLQ (M3, M5)
 
 ```mermaid
@@ -490,6 +524,7 @@ SQL Server 2022. EF Core 8 con `Database.Migrate()` al arrancar (se desactiva co
 - **Auditoría (D8).** `Infrastructure/Persistence/Auditoria.cs` fija `FechaCreacion` y `FechaModificacion` en `SaveChanges` con el reloj inyectado; son propiedades sombra `datetimeoffset` y se devuelven en **-04:00** (`ZonaNegocio.EnZona`, zona `America/La_Paz`). Un cambio en una entidad hija actualiza la `FechaModificacion` de su raíz. Las columnas de la consulta inicial no tienen valor por defecto, porque la consulta es opcional.
 - **Outbox (M4).** `EfOutboxWriter` agrega la fila al mismo `DbContext` que el agregado; el único `SaveChanges` guarda ambos. El `Id` de la fila es el `message_id` AMQP. `CorrelationId` toma `ContextoDeCorrelacion.Actual` (el de la petición o del mensaje consumido) o, sin contexto, uno nuevo.
 - **Inbox (M5).** La fila de `EventosProcesados` se guarda en el mismo `SaveChanges` que el efecto del manejador.
+- **Historial de entregas.** `ParadaId` es la clave y la asigna logística (`ValueGeneratedNever`). `HistorialEntregasStore` agrega o modifica filas trackeadas y nunca llama a `SaveChanges`. `ConstanciaTipo` y `Motivo` tienen tope de 50 (`LongitudMaximaEnum`), validado antes en `PayloadEvento` para que un valor largo vaya a la DLQ como violación de contrato y no como fallo transitorio.
 - **Email no único.** No hay índice único en el email; es una decisión aceptada (ver §18, §19).
 - **Concurrencia.** El modelo no define token de concurrencia (ni `rowversion`); el middleware sí traduce `DbUpdateConcurrencyException` a 409.
 
@@ -510,13 +545,46 @@ SQL Server 2022. EF Core 8 con `Database.Migrate()` al arrancar (se desactiva co
 
 | Capa | Proyecto | Requiere Docker |
 |---|---|---|
-| Unitarias (dominio, aplicación, arquitectura, configuración) | `MsPacientesEvaluacion.Tests` | No |
-| Integración (WebApplicationFactory + SQL Server con Testcontainers) | `MsPacientesEvaluacion.IntegrationTests` | Sí, salvo `MiddlewareDeErroresTests` (marcada `[Trait("Capa","Unit")]`) y las de la base caída |
+| Unitarias (dominio, aplicación, arquitectura, contrato de eventos, mensajería) | `MsPacientesEvaluacion.Tests` | No |
+| Integración (WebApplicationFactory + SQL Server con Testcontainers) | `MsPacientesEvaluacion.IntegrationTests` | Sí, salvo `MiddlewareDeErroresTests` (marcada `[Trait("Capa","Unit")]`), `MantenedorDeRegistroTests`, `SecretoJwtTests` y las de la base caída |
 
-- **Unitarias.** xUnit y Moq. Cubren el agregado (`PacienteTests`), entidades y objetos de valor, los cinco handlers de comando con repositorio simulado, la evolución (`EvolucionMedicionesTests`), `ZonaNegocio` y la arquitectura (`CapasTests`: Application no referencia EF Core; Domain no referencia EF, ASP.NET, RabbitMQ ni MediatR, A2).
-- **Integración.** Contra una base real, nunca en memoria. `PacientesApiFactory` levanta el host con `RabbitMq:Habilitado=false` y un reloj fijo; `PacientesApiSinBaseFactory` simula la base caída. Archivos: `PacientesIntegrationTests`, `AutorizacionIntegrationTests` (roles, pertenencia, varios roles), `ErroresIntegrationTests`, `EvolucionIntegrationTests`, `RespuestasIntegrationTests` (200 con el paciente en las cinco escrituras), `AuditoriaIntegrationTests` (-04:00), `InboxIntegrationTests` (mismo `MessageId` dos veces, payload no JSON, routing key sin manejador), `HistorialEntregasIntegrationTests` (entrega e inbox en una transacción, parada repetida, paciente desconocido sin efecto, eventos retirados sin manejador, incidencia con textos largos guardada completa, `GET .../entregas` propio, vacío, ajeno, inexistente e id inválido), `SaludIntegrationTests` (`/health` 200 y 503), `MiddlewareDeErroresTests`, `CorrelacionHttpIntegrationTests` (eco, generación y reemplazo de `X-Correlation-Id`, también en 401 y 404) y `CorrelacionMensajeriaIntegrationTests` (correlation_id de la fila del outbox con y sin contexto; el consumidor lo propaga a lo que emite el manejador). Unitarias de `ContextoDeCorrelacionTests` (formato, generación y restauración del contexto).
-- **Contrato.** Ningún servicio consume su HTTP (A4), así que no hay pact de proveedor que verificar. Los dos eventos publicados tienen test de contrato de mensaje en `MsPacientesEvaluacion.Tests/Contrato/EventosPublicadosContractTests.cs`: serializan con `JsonEventos.Opciones`, como el outbox, y comparan los campos con el catálogo de eventos (M7).
-- **Cobertura mínima (K4).** Un test por invariante; Outbox e Inbox con test de integración (hay de Inbox, de la escritura del Outbox en `AuditoriaIntegrationTests` y de su relay en `OutboxRelayIntegrationTests`); un test de contrato por evento publicado (`paciente.registrado`, `evaluacion.registrada`) y por evento consumido (`EventosConsumidosContractTests`: `entrega.confirmada` e `incidencia_entrega.registrada`, en camelCase y snake_case). Los manejadores del historial tienen sus unitarias en `Tests/IntegrationEvents/HistorialEntregasManejadoresTests`, y el desenlace de las claves retiradas, en `Tests/Infrastructure/TopologiaConsumidorTests`.
+xUnit y Moq; aserciones con `Assert` de xUnit (K4).
+
+**`MsPacientesEvaluacion.Tests`**
+
+| Carpeta | Clases | Qué cubren |
+|---|---|---|
+| `Domain/` | `PacienteTests`, `ConsultaInicialTests`, `AnamnesisTests`, `EvaluacionSeguimientoTests`, `DatosContactoTests`, `ValueObjectsTests`, `EvolucionMedicionesTests` | Invariantes I1–I15 del agregado, sus entidades, objetos de valor e ids tipados; tendencia de la evolución |
+| `Application/` | Un `<Comando>CommandHandlerTests` por cada uno de los cinco comandos | Handlers con repositorio simulado; I13 (adherencia) |
+| `Arquitectura/` | `CapasTests` | Application no referencia EF Core; Domain no referencia EF, ASP.NET, RabbitMQ ni MediatR (A1, A2) |
+| `Configuracion/` | `ZonaNegocioTests` | «Hoy» y conversión a -04:00 en `America/La_Paz` (D7, D8) |
+| `Contrato/` | `EventosPublicadosContractTests`, `EventosConsumidosContractTests` | Contrato de mensaje: los dos publicados serializados con `JsonEventos.Opciones`, como el outbox; los dos consumidos leídos en camelCase y snake_case, con los campos del catálogo (M7) |
+| `IntegrationEvents/` | `HistorialEntregasManejadoresTests` (con el doble `HistorialEntregasStoreFalso`) | Manejadores del historial: alta con constancia o incidencia, paciente desconocido, ids ausentes o vacíos, motivo de más de 50 caracteres, parada repetida y el hecho más reciente gana |
+| `Infrastructure/` | `ContextoDeCorrelacionTests`, `PoliticaDeFallosM3Tests`, `TopologiaConsumidorTests` | Formato, generación y restauración de la correlación (H3); `Clasificar` (M3); desenlace de las routing keys retiradas (`Enlazar`) |
+
+**`MsPacientesEvaluacion.IntegrationTests`.** Contra una base real, nunca en memoria. `PacientesApiFactory` levanta el host con `RabbitMq:Habilitado=false` y un reloj fijo; `PacientesApiSinBaseFactory` simula la base caída; `TokenDePrueba` firma los tokens con el secreto de prueba; `ApiHelpers` arma clientes con rol y crea pacientes.
+
+| Clase | Qué cubre |
+|---|---|
+| `Pacientes/PacientesIntegrationTests` | Alta del paciente y consulta inicial: cambio de estado, paciente inexistente y consulta repetida |
+| `Pacientes/AutorizacionIntegrationTests` | Roles, pertenencia y token con varios roles (S3, S4, S8) |
+| `Pacientes/ErroresIntegrationTests` | Códigos de error y `ID_INVALIDO` (D2, D2.1) |
+| `Pacientes/EvolucionIntegrationTests` | Evolución y su acceso por el paciente (I15, S4) |
+| `Pacientes/RespuestasIntegrationTests` | 200 con el paciente en las cinco escrituras (A5) |
+| `Pacientes/AuditoriaIntegrationTests` | Fechas de auditoría en -04:00 (D8) y escritura del Outbox con el instante del reloj (M4) |
+| `Pacientes/OutboxRelayIntegrationTests` | Relay: tope de intentos y `FallidoEn`, broker caído sin contar intentos, fallo que corta el lote, dos relays concurrentes, `correlation_id` de la fila o su `Id` (M4, H3) |
+| `Pacientes/InboxIntegrationTests` | Mismo `MessageId` dos veces, payload no JSON, routing key sin manejador (M3, M5) |
+| `Pacientes/HistorialEntregasIntegrationTests` | Entrega e inbox en una transacción, parada repetida, paciente desconocido sin efecto, eventos retirados sin manejador, incidencia con textos largos guardada completa; `GET .../entregas` propio, vacío, ajeno, inexistente e id inválido (R-4) |
+| `Pacientes/SaludIntegrationTests` | `/health` 200 y 503 (H2) |
+| `Pacientes/MiddlewareDeErroresTests` | Casos de D2.1 que no se provocan por HTTP (413, concurrencia, base caída, `ArgumentException`, 500), sobre el middleware sin host ni base |
+| `Pacientes/CorrelacionHttpIntegrationTests` | Eco, generación y reemplazo de `X-Correlation-Id`, también en 401 y 404 (H3) |
+| `Pacientes/CorrelacionMensajeriaIntegrationTests` | `CorrelationId` de la fila del outbox con y sin contexto; el consumidor lo propaga a lo que emite el manejador (H3) |
+| `Seguridad/SecretoJwtTests` | Sin `Jwt:Secret` el servicio no arranca (S6, R-8) |
+| `Seguridad/CredencialesRabbitMqTests` | Con el broker habilitado, sin `RabbitMq:UserName` o `Password` el servicio no arranca (S6, R-8) |
+| `ServiceDiscovery/MantenedorDeRegistroTests` | Registro rehecho si Consul lo pierde, sin re-registro si sigue vigente, y sin rendirse con Consul caído (H1, R-1) |
+
+- **Contrato.** Ningún servicio consume su HTTP (A4), así que no hay pact de proveedor que verificar; los eventos se prueban con los tests de contrato de mensaje de `Tests/Contrato/`.
+- **Cobertura mínima (K4).** Un test por invariante; Outbox e Inbox con test de integración (`AuditoriaIntegrationTests`, `OutboxRelayIntegrationTests`, `InboxIntegrationTests`); un test de contrato por evento publicado (`paciente.registrado`, `evaluacion.registrada`) y por evento consumido (`entrega.confirmada`, `incidencia_entrega.registrada`).
 
 Cómo correr (desde la carpeta del servicio):
 
@@ -546,6 +614,10 @@ dotnet test --filter "Capa=Unit"                              # solo las marcada
 | H3 (`X-Correlation-Id` de punta a punta) | `ContextoDeCorrelacion`, `CorrelacionMiddleware`, `EfOutboxWriter`, `ProcesadorOutbox`, `RabbitMqEventPublisher`, `ProcesadorMensajeIntegracion`, `ConsumidorEventosIntegracion` | `ContextoDeCorrelacionTests.cs`, `CorrelacionHttpIntegrationTests.cs`, `CorrelacionMensajeriaIntegrationTests.cs`, `OutboxRelayIntegrationTests.cs` (`FilaConCorrelationId_…`, `FilaSinCorrelationId_…`) |
 | M5, M6, M3 (Inbox y DLQ) | `ProcesadorMensajeIntegracion`, `ConsumidorEventosIntegracion` | `InboxIntegrationTests.cs`, `PoliticaDeFallosM3Tests.cs` |
 | Historial de entregas (R-4) | `EntregaConfirmadaManejador`, `IncidenciaEntregaRegistradaManejador`, `HistorialEntregasStore`, `ObtenerEntregasPacienteQueryHandler` | `HistorialEntregasManejadoresTests.cs`, `EventosConsumidosContractTests.cs`, `HistorialEntregasIntegrationTests.cs` |
+| M8, M3 (routing keys retiradas desenlazadas) | `ConsumidorEventosIntegracion.RoutingKeysRetiradas`, `Enlazar` | `TopologiaConsumidorTests.cs`, `HistorialEntregasIntegrationTests.cs` |
+| H1, R-1 (registro en Consul mantenido) | `ServiceRegistration`, `MantenedorDeRegistro` | `MantenedorDeRegistroTests.cs` |
+| S6, R-8 (secreto JWT obligatorio) | `Program.cs` | `SecretoJwtTests.cs` |
+| S6, R-8 (credenciales de RabbitMQ obligatorias) | `Program.cs` | `CredencialesRabbitMqTests.cs` |
 | D7 (reloj inyectable) | `ZonaNegocio`, `TimeProvider` en handlers y persistencia | `ZonaNegocioTests.cs`, `AuditoriaIntegrationTests.cs` |
 | D8 (auditoría en -04:00) | `Auditoria.cs`, consultas con `ZonaNegocio.EnZona` | `AuditoriaIntegrationTests.cs` |
 
@@ -556,11 +628,13 @@ dotnet test --filter "Capa=Unit"                              # solo las marcada
 | Variable | Uso | Valor por defecto |
 |---|---|---|
 | `ConnectionStrings__PacientesConnection` | Cadena a SQL Server | Compose: `Server=pacientes_db,1433;Database=NurTricenterPacientes;...` (contraseña de `PACIENTES_DB_PASSWORD`) |
-| `RabbitMq__HostName`, `RabbitMq__UserName`, `RabbitMq__Password` | Broker | Compose: `rabbitmq`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` del `.env` (obligatorias) |
+| `RabbitMq__HostName`, `RabbitMq__UserName`, `RabbitMq__Password` | Broker | Compose: `rabbitmq`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` del `.env` (obligatorias). Sin valor por defecto: con `RabbitMq:Habilitado=true`, sin `UserName` o `Password` el servicio no arranca (S6, R-8); `appsettings.Development.json` trae `guest`/`guest` para `dotnet run` |
+| `RabbitMq__Port` | Puerto del broker | `5672` (`appsettings.json` y `RabbitMqOptions`; el compose no lo fija) |
 | `RabbitMq__Exchange`, `RabbitMq__Cola` | Exchange y cola | `nurtricenter.events`, `ms-pacientes.eventos` (`appsettings.json` y `RabbitMqOptions`) |
 | `RabbitMq__Habilitado` | `false` apaga el relay y el consumidor (tests) | `true` (`RabbitMqOptions`; el compose no lo fija) |
-| `Jwt__Secret`, `Jwt__Issuer`, `Jwt__Audience` | Validación del token (S6) | Compose: `JWT_SECRET` (obligatorio, sin valor por defecto: R-8), `JWT_ISSUER`, `JWT_AUDIENCE`. `appsettings.json` no trae secreto: sin `Jwt:Secret` el servicio no arranca; `appsettings.Development.json` trae uno de desarrollo |
-| `ServiceDiscovery__ServiceDiscoveryAddress`, `__Host`, `__Port`, `__ServiceId` | Consul | Compose: `http://consul:8500`, vacío (usa la IP del contenedor), `8080`, `pacientes` |
+| `Jwt__Secret`, `Jwt__Issuer`, `Jwt__Audience` | Validación del token (S6) | Compose: `JWT_SECRET` (obligatorio, sin valor por defecto: R-8), `JWT_ISSUER` y `JWT_AUDIENCE` (por defecto `nurtricenter-gateway` y `nurtricenter-api`, como en `appsettings.json`). `appsettings.json` no trae secreto: sin `Jwt:Secret` el servicio no arranca; `appsettings.Development.json` trae uno de desarrollo |
+| `ServiceDiscovery__ServiceDiscoveryAddress`, `__Host`, `__Port`, `__ServiceId` | Consul | Compose: `http://consul:8500`, vacío (usa la IP del contenedor), `8080`, `pacientes`. Sin `Port` o sin `ServiceId` no se registra (los tests lo usan) |
+| `ServiceDiscovery__ReRegistroSegundos` | Cada cuánto se comprueba el registro en Consul (R-1) | `10` (en el código; el compose no lo fija) |
 | `Database__MigrarAlArrancar` | `false` omite las migraciones | `true` (en el código; el compose no lo fija) |
 
 `Jwt:Secret` es obligatorio: si falta, el arranque falla con `InvalidOperationException`.
@@ -589,7 +663,9 @@ docker compose up -d --build
 | «No encontrado» responde 400 | El 404 queda solo para un path inexistente (D2) |
 | Escrituras devuelven el paciente como su GET | A5: el cliente no necesita una segunda llamada |
 | `tipo = "CONTROL"` fijo en `evaluacion.registrada` | Solo se publica para evaluaciones de seguimiento y la consulta inicial no emite evento; contratos factura un control adicional solo sin catering activo |
-| Historial de entregas como read model (R-4) | El paciente ve la constancia o la incidencia de cada entrega en su propio servicio, sin HTTP a logística (A4). Una fila por parada que refleja el hecho más reciente. Los otros cinco eventos que antes iban a una bitácora de log son informativos para pacientes (M8) y dejaron de enlazarse |
+| Historial de entregas como read model (R-4) | El paciente ve la constancia o la incidencia de cada entrega en su propio servicio, sin HTTP a logística (A4). Una fila por parada que refleja el hecho más reciente |
+| Desenlazar al arrancar las routing keys que ya no se consumen | Los bindings de una cola durable sobreviven al despliegue; sin desenlazar, esos eventos caerían a la DLQ sin manejador (M8) |
+| Registro en Consul comprobado cada 10 s y rehecho solo si falta (`MantenedorDeRegistro`) | Consul en modo `-dev` pierde los registros al reiniciarse (R-1); no se re-registra a ciegas para no reiniciar el estado del health check, y no se rinde nunca |
 | Un token con varios roles queda sin rol | Igual que el gateway; evita que un rol más débil sume permisos (S8) |
 | Un recurso ajeno responde igual que un rol insuficiente | No revelar si el paciente existe (D2.1: el mismo 403 `ACCESO_DENEGADO`) |
 | Reloj inyectable (`TimeProvider`) y zona `America/La_Paz` | D7, D8; si el sistema no trae la base IANA, se usa un desplazamiento fijo de -4 h (Bolivia no tiene horario de verano) |
@@ -622,7 +698,7 @@ docker compose up -d --build
 | Tema | Estado en este servicio |
 |---|---|
 | Exchange (M1) | `nurtricenter.events`, tipo topic, durable. Se declara al conectar el publicador y el consumidor |
-| Cola | `ms-pacientes.eventos`, durable, enlazada a las siete routing keys consumidas |
+| Cola | `ms-pacientes.eventos`, durable, enlazada a las dos routing keys consumidas (`entrega.confirmada`, `incidencia_entrega.registrada`); al declararla desenlaza las cinco retiradas (§9) |
 | DLX / DLQ (M2, M3) | `nurtricenter.events.dlx` (direct, durable) y `ms-pacientes.eventos.dlq`, enlazada con la routing key `ms-pacientes.eventos`. La cola principal declara `x-dead-letter-exchange` y `x-dead-letter-routing-key`. Un fallo transitorio se reintenta una vez; un payload que viola el contrato o una `DomainException` va directo a la DLQ |
 | Prefetch | 10 mensajes por consumidor |
 | Outbox relay (M4) | `OutboxPublisherBackgroundService` ejecuta cada 3 s un ciclo de `ProcesadorOutbox`: en una transacción (dentro de la estrategia de ejecución de EF) toma hasta 20 pendientes (`ProcesadoEn` y `FallidoEn` nulos) ordenados por `OcurridoEn` con `UPDLOCK, READPAST, ROWLOCK`, así que con varias réplicas cada fila la publica una sola. Publisher confirms con espera de 5 s (`RabbitMqEventPublisher`, detrás de `IPublicadorOutbox`). Si el broker no responde (`AsegurarConexion`), corta el ciclo sin contar intentos. Si un mensaje falla con el broker disponible, suma un intento, guarda `UltimoError` y corta el lote para conservar el orden; al décimo intento marca `FallidoEn`, lo registra como error y sigue con el siguiente. `message_id` es el `Id` de la fila; `correlation_id` es `CorrelationId` de la fila o, si es null (fila anterior a H3), el mismo `Id` |
@@ -630,9 +706,9 @@ docker compose up -d --build
 | Reconexión | El bucle del consumidor reconecta solo cada 5 s; la conexión se reabre si se cayó |
 | JWT (S2, S6) | `AddJwtBearer` valida emisor, audiencia, vida y firma con `Jwt:Secret`, `Jwt:Issuer`, `Jwt:Audience`; `ClockSkew` de 30 s; `MapInboundClaims = false`; `RoleClaimType = "rol"` |
 | Roles y pertenencia (S3, S4, S8) | Roles por acción, `FallbackPolicy` autenticada, claim `paciente_id`, un solo rol |
-| Consul (H1) | Se registra como `pacientes` al arrancar (reintento hasta 30 veces cada 5 s, sin bloquear el arranque) y se da de baja al apagarse; check HTTP a `/health` cada 5 s con timeout de 3 s (R-12), `DeregisterCriticalServiceAfter` de 1 min; etiquetas `nurtricenter` y `dotnet` |
+| Consul (H1) | `ServiceRegistration` (servicio en segundo plano) registra la instancia como `pacientes` con id `pacientes-<host>-<puerto>`, sin bloquear el arranque; `MantenedorDeRegistro` comprueba cada `ServiceDiscovery:ReRegistroSegundos` (10) que el registro siga en el agente y lo rehace si falta, sin límite de intentos (R-1). Al apagarse detiene el mantenimiento y se da de baja; check HTTP a `/health` cada 5 s con timeout de 3 s (R-12), `DeregisterCriticalServiceAfter` de 1 min; etiquetas `nurtricenter` y `dotnet` |
 | `/health` (H2) | Base y broker, 200 o 503, cuerpo único `{estado, componentes[]}` |
 | Correlación (H3) | `CorrelacionMiddleware`, primero del pipeline: valida o genera `X-Correlation-Id`, lo establece en `ContextoDeCorrelacion` (`AsyncLocal`) y lo devuelve en toda respuesta. Outbox con columna `CorrelationId`; el relay la publica como propiedad AMQP `correlation_id`; el consumidor la toma del mensaje. Logs con scope `CorrelationId` (`Logging:Console:FormatterName = simple` y `Logging:Console:FormatterOptions:IncludeScopes = true`). No hay jobs programados que escriban en el outbox |
 | Reloj (D7) | `TimeProvider` inyectado; «hoy» en `America/La_Paz` (`ZonaNegocio`); sin `DateTime.Now` en la lógica |
-| Estilo de los eventos (M7) | Publica camelCase; los consumidores de este servicio solo registran el payload |
+| Estilo de los eventos (M7) | Publica camelCase; consume camelCase o snake_case (`PayloadEvento`) |
 | Cobertura de eventos (M8) | Los dos consumidos tienen efecto (historial de entregas, R-4); los dos publicados tienen consumidor con efecto en contratos |

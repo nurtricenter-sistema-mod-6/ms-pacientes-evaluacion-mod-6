@@ -10,7 +10,7 @@ reúne las reglas comunes del sistema que aplican a este repositorio y las regla
 | `CLAUDE.md` (este) | Reglas comunes del sistema (§5) y reglas de trabajo. Manda sobre `docs/DESIGN.md` |
 | `docs/DESIGN.md` | Cómo está hecho el servicio, en 21 secciones: modelo, invariantes (§6), errores (§13), eventos (§9) |
 | `README.md` | Resumen: ejecución, endpoints y roles |
-| `INCOHERENCIAS.md` | Registro de contradicciones. Solo existe desde la primera (§4) |
+| `INCOHERENCIAS.md` (raíz del monorepo) | Registro global de contradicciones. Solo existe desde la primera (§4) |
 
 - **El código es la verdad cuando un documento lo contradice (G3).** Se corrige uno de los dos; nunca quedan distintos.
 - **Los contratos de integración son comunes al sistema (G1, G2).** Se cambian en este orden: catálogo de eventos, productor, consumidores. Ningún payload publicado cambia sin coordinarlo con los equipos consumidores.
@@ -60,7 +60,7 @@ Si dos fuentes se contradicen (documento contra documento, o documento contra c�
 
 1. No la resuelvas por tu cuenta ni elijas la opción que te parezca mejor.
 2. No escribas código que dependa del punto en disputa; si podés avanzar con otra parte, seguí y dejalo aislado.
-3. Registrala con la skill `/incoherencia`. La primera vez crea `INCOHERENCIAS.md` en la raíz de este repositorio, con la plantilla, y la entrada `INC-1` en estado `ABIERTA`.
+3. Registrala con la skill `/incoherencia`. La primera vez crea el `INCOHERENCIAS.md` global de la raíz del monorepo `api-integracion` (fuera del monorepo, el de la raíz de este repositorio), con la plantilla, y la entrada `INC-1` en estado `ABIERTA`.
 4. Empezá la respuesta con `⚠ INC-<n>`, con las opciones y tu recomendación.
 5. Solo el usuario decide. Cuando decida, se anota su decisión en la entrada y pasa a `RESUELTA`.
 
@@ -143,6 +143,6 @@ Un error de negocio usa su código propio (`Domain/Errores/ErroresPaciente.cs`, 
 ## 6. Notas del stack
 
 - MediatR queda pineado en **12.5.0**: desde la 13 exige licencia.
-- xUnit + Moq; los tests de contrato de eventos (`Tests/Contrato/EventosPublicadosContractTests.cs`) serializan con `JsonEventos.Opciones`, como el outbox.
+- xUnit + Moq. Los tests de contrato de eventos viven en `Tests/Contrato/`: `EventosPublicadosContractTests` serializa con `JsonEventos.Opciones`, como el outbox, y `EventosConsumidosContractTests` lee los payloads consumidos en camelCase y snake_case. Clases de test por carpeta: `docs/DESIGN.md` §15.
 - Los errores de dominio son `DomainException(codigo, mensaje, TipoError)`; `ExceptionHandlingMiddleware` es el único punto que los traduce a HTTP (`Validacion` 400, `Conflicto` 409, `NoEncontrado` 400).
 - Las consultas usan `AsNoTracking()` y comparan el id tipado completo, nunca `.Valor`.
