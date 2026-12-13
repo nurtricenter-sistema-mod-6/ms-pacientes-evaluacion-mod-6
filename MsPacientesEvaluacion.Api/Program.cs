@@ -57,6 +57,10 @@ var jwtSection = builder.Configuration.GetSection("Jwt");
 var jwtSecret = jwtSection["Secret"]
     ?? throw new InvalidOperationException("Falta configurar Jwt:Secret (variable de entorno Jwt__Secret).");
 
+// S6: la cadena de conexión lleva la contraseña de la base y no se versiona (ConnectionStrings__PacientesConnection, del .env).
+if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("PacientesConnection")))
+    throw new InvalidOperationException("Falta configurar ConnectionStrings:PacientesConnection (variable de entorno ConnectionStrings__PacientesConnection).");
+
 // S6: las credenciales del broker salen del .env (RabbitMq__UserName / RabbitMq__Password), sin valor
 // por defecto. Con RabbitMq:Habilitado=false (tests, sin broker) no se exigen.
 if (builder.Configuration.GetValue("RabbitMq:Habilitado", true))

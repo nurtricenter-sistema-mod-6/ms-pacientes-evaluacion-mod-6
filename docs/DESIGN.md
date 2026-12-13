@@ -627,7 +627,7 @@ dotnet test --filter "Capa=Unit"                              # solo las marcada
 
 | Variable | Uso | Valor por defecto |
 |---|---|---|
-| `ConnectionStrings__PacientesConnection` | Cadena a SQL Server | Compose: `Server=pacientes_db,1433;Database=NurTricenterPacientes;...` (contraseña de `PACIENTES_DB_PASSWORD`) |
+| `ConnectionStrings__PacientesConnection` | Cadena a SQL Server | Obligatoria, sin valor por defecto (S6, R-8): sin ella no arranca. Compose: `Server=pacientes_db,1433;Database=NurTricenterPacientes;...` (contraseña de `PACIENTES_DB_PASSWORD`); en el host, `Server=localhost,1433;...` con la misma contraseña |
 | `RabbitMq__HostName`, `RabbitMq__UserName`, `RabbitMq__Password` | Broker | Compose: `rabbitmq`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` del `.env` (obligatorias). Sin valor por defecto: con `RabbitMq:Habilitado=true`, sin `UserName` o `Password` el servicio no arranca (S6, R-8); `appsettings.Development.json` trae `guest`/`guest` para `dotnet run` |
 | `RabbitMq__Port` | Puerto del broker | `5672` (`appsettings.json` y `RabbitMqOptions`; el compose no lo fija) |
 | `RabbitMq__Exchange`, `RabbitMq__Cola` | Exchange y cola | `nurtricenter.events`, `ms-pacientes.eventos` (`appsettings.json` y `RabbitMqOptions`) |
@@ -647,7 +647,7 @@ docker compose up -d --build
 
 `docker-compose.yml` levanta `pacientes_db` (SQL Server 2022, puerto 1433, con health check) y `pacientes_api` (5144 → 8080).
 
-**Local.** `dotnet run --project MsPacientesEvaluacion.Api`, con `appsettings.json` apuntando a `(localdb)\MSSQLLocalDB`, RabbitMQ y Consul en `localhost`. Swagger solo en `Development`. Fuera de Docker el health check de Consul usa `host.docker.internal`.
+**Local.** `dotnet run --project MsPacientesEvaluacion.Api`, con SQL Server de `docker compose up -d pacientes_db` (`localhost,1433`), RabbitMQ y Consul en `localhost`. Ningún `appsettings*.json` trae la cadena de conexión (S6): `ConnectionStrings__PacientesConnection` es obligatoria (con la contraseña `PACIENTES_DB_PASSWORD` del `.env`) y sin ella el servicio no arranca (`CadenaDeConexionTests`). Swagger solo en `Development`. Fuera de Docker el health check de Consul usa `host.docker.internal`.
 
 **Migraciones.** Se aplican al arrancar. Para crear una: `dotnet ef migrations add <Nombre> --project MsPacientesEvaluacion.Infrastructure --startup-project MsPacientesEvaluacion.Api`. Nunca se usa `migrations remove` ni se borran datos.
 

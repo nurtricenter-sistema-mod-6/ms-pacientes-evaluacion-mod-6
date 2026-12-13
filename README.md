@@ -58,7 +58,7 @@ para depurar; también exige token (S2).
 ```bash
 docker compose up -d pacientes_db
 export ConnectionStrings__PacientesConnection="Server=localhost,1433;Database=NurTricenterPacientes;User Id=sa;Password=<PACIENTES_DB_PASSWORD>;TrustServerCertificate=True"   # PowerShell: $env:ConnectionStrings__PacientesConnection = "..."
-dotnet run --project MsPacientesEvaluacion.Api   # Development: appsettings.Development.json trae un Jwt:Secret de desarrollo
+dotnet run --project MsPacientesEvaluacion.Api   # Development: appsettings.Development.json trae un Jwt:Secret de desarrollo; la cadena de conexión es obligatoria (sin ella no arranca)
 ```
 
 El secreto de `appsettings.Development.json` coincide con el del gateway en Development; los tokens del gateway en

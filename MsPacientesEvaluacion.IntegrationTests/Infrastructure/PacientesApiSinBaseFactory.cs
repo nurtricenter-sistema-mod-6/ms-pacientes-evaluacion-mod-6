@@ -24,6 +24,7 @@ public sealed class PacientesApiSinBaseFactory : WebApplicationFactory<Program>
         // después de liberar el host y romper la limpieza de la colección: los tests solo usan consola.
         builder.ConfigureLogging(logging => logging.ClearProviders().AddConsole());
         builder.UseSetting("Jwt:Secret", TokenDePrueba.Secreto);
+        builder.UseSetting("ConnectionStrings:PacientesConnection", BaseInalcanzable);
         builder.UseSetting("RabbitMq:Habilitado", "false");
         builder.UseSetting("ServiceDiscovery:ServiceId", "");
         builder.UseSetting("Database:MigrarAlArrancar", "false");
