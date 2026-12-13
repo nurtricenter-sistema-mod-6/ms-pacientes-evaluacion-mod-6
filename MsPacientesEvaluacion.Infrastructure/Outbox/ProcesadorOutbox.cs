@@ -80,7 +80,7 @@ public sealed class ProcesadorOutbox
                 mensaje.ProcesadoEn = _reloj.GetUtcNow().UtcDateTime;
                 publicados++;
 
-                using (_logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = correlationId }))
+                using (_logger.BeginScope("CorrelationId:{CorrelationId}", correlationId))
                 {
                     _logger.LogInformation(
                         "[Outbox] Publicado {Tipo} (routingKey={RoutingKey}, outboxId={Id}, correlationId={CorrelationId}).",

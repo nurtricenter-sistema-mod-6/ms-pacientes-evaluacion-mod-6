@@ -133,10 +133,7 @@ public sealed class ConsumidorEventosIntegracion : BackgroundService
 
         // H3: los logs del mensaje llevan su correlation_id (o el message_id si no trae uno válido).
         var correlationId = ea.BasicProperties?.CorrelationId;
-        using var scopeDeLog = _logger.BeginScope(new Dictionary<string, object>
-        {
-            ["CorrelationId"] = ProcesadorMensajeIntegracion.CorrelacionDe(correlationId, messageId),
-        });
+        using var scopeDeLog = _logger.BeginScope("CorrelationId:{CorrelationId}", ProcesadorMensajeIntegracion.CorrelacionDe(correlationId, messageId));
 
         try
         {
