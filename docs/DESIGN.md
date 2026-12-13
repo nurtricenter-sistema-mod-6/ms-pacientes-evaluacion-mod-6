@@ -49,7 +49,7 @@ No decide nada de contratos, planes, producción ni entrega.
 | Aguas arriba | produccion, contratos, logistica y catering, solo con eventos informativos |
 | HTTP síncrono entre servicios | Ninguno en tiempo de ejecución (A4) |
 | Ruta en el gateway | `/pacientes/**`, que reenvía quitando el prefijo (`/api/pacientes/...`) |
-| Nombre en Consul | `pacientes` (`ServiceDiscovery:ServiceId`) |
+| Nombre en Consul | `pacientes` (`ServiceDiscovery:ServiceId`); `ServiceRegistration` comprueba el registro cada `ServiceDiscovery:ReRegistroSegundos` (10) y lo rehace si Consul lo perdió (R-1, `MantenedorDeRegistro`) |
 | Puerto | 5144 en el host, 8080 en el contenedor |
 | Base de datos | SQL Server propia, `NurTricenterPacientes` |
 | Quién consume su HTTP | Solo el gateway (clientes externos). Ningún servicio lo llama (A4), por eso no hay contratos HTTP de proveedor (§15) |
