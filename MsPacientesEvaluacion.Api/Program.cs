@@ -121,7 +121,7 @@ builder.Services.AddAuthorization(options =>
 
 // --- Service Discovery: Consul -----------------------------------------
 // Esta instancia se anuncia sola en Consul al arrancar (nombre, dirección, puerto) y se
-// da de baja al apagarse. Consul además le hace health check a GET /health cada 10s.
+// da de baja al apagarse. Consul además le hace health check a GET /health cada 5s.
 builder.Services.RegisterServiceToServiceDiscovery(builder.Configuration);
 
 // H2: /health comprueba la base (SELECT a través del DbContext) y el broker.
