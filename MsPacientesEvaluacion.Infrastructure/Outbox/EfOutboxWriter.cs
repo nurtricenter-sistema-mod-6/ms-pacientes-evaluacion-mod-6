@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MsPacientesEvaluacion.Application.Interfaces;
+using MsPacientesEvaluacion.Infrastructure.Correlacion;
 using MsPacientesEvaluacion.Infrastructure.Messaging;
 using MsPacientesEvaluacion.Infrastructure.Persistence;
 
@@ -32,6 +33,8 @@ public sealed class EfOutboxWriter : IIntegrationEventOutbox
             Payload = JsonSerializer.Serialize(integrationEvent, integrationEvent.GetType(), JsonEventos.Opciones),
             OcurridoEn = _reloj.GetUtcNow().UtcDateTime, // D7: instante del reloj inyectado, en UTC
             ProcesadoEn = null,
+            // H3: el id del flujo en curso; sin contexto (p. ej. un proceso sin petición), uno nuevo.
+            CorrelationId = ContextoDeCorrelacion.Actual ?? ContextoDeCorrelacion.Nuevo(),
         };
 
         _context.OutboxMessages.Add(mensaje);

@@ -7,6 +7,9 @@ nutricionista y la desactivación, y expone la evolución de las mediciones al p
 Publica `paciente.registrado` y `evaluacion.registrada` en RabbitMQ con Transactional Outbox. Contratos y
 facturación consume los dos con efecto; producción solo registra `paciente.registrado` en su log.
 
+Propaga `X-Correlation-Id` (H3): lo devuelve en toda respuesta (lo genera si falta o no es válido), lo guarda
+en cada fila del outbox y lo publica como propiedad AMQP `correlation_id`; al consumir, toma el del mensaje.
+
 El diseño completo (modelo, invariantes, errores, persistencia, mensajería) está en
 [`docs/DESIGN.md`](docs/DESIGN.md); las reglas de trabajo y las reglas comunes del sistema, en
 [`CLAUDE.md`](CLAUDE.md).

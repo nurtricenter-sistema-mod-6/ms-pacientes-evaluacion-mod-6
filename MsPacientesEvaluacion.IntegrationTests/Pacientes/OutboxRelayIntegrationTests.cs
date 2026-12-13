@@ -85,8 +85,36 @@ public sealed class OutboxRelayIntegrationTests
         Assert.Equal(new[] { primera, siguiente }.Order(), publicador.Publicados.Order());
     }
 
+    [Fact]
+    public async Task FilaConCorrelationId_ElPublicadorRecibeEseId()
+    {
+        // Arrange
+        var (primera, _) = await SembrarDosFilasAsync(correlationIdPrimera: "corr-relay");
+        var publicador = new PublicadorFalso();
+
+        // Act
+        await EjecutarCicloAsync(publicador);
+
+        // Assert: H3, la propiedad AMQP correlation_id sale de la fila.
+        Assert.Equal("corr-relay", publicador.CorrelationIds[primera]);
+    }
+
+    [Fact]
+    public async Task FilaSinCorrelationId_ElPublicadorRecibeElIdDeLaFila()
+    {
+        // Arrange: una fila anterior a la columna.
+        var (primera, _) = await SembrarDosFilasAsync();
+        var publicador = new PublicadorFalso();
+
+        // Act
+        await EjecutarCicloAsync(publicador);
+
+        // Assert: el mismo valor que su message_id.
+        Assert.Equal(primera.ToString(), publicador.CorrelationIds[primera]);
+    }
+
     // Deja sin pendientes la base compartida por la colección y siembra dos filas en orden.
-    private async Task<(Guid Primera, Guid Siguiente)> SembrarDosFilasAsync()
+    private async Task<(Guid Primera, Guid Siguiente)> SembrarDosFilasAsync(string? correlationIdPrimera = null)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PacientesDbContext>();
@@ -97,14 +125,15 @@ public sealed class OutboxRelayIntegrationTests
         var primera = Guid.NewGuid();
         var siguiente = Guid.NewGuid();
         db.OutboxMessages.AddRange(
-            Fila(primera, Base.AddMinutes(1)),
+            Fila(primera, Base.AddMinutes(1), correlationIdPrimera),
             Fila(siguiente, Base.AddMinutes(2)));
         await db.SaveChangesAsync();
         return (primera, siguiente);
     }
 
-    private static OutboxMessage Fila(Guid id, DateTime ocurridoEn) => new()
+    private static OutboxMessage Fila(Guid id, DateTime ocurridoEn, string? correlationId = null) => new()
     {
+        CorrelationId = correlationId,
         Id = id,
         Tipo = "PruebaRelay",
         RoutingKey = "prueba.relay",
@@ -140,6 +169,8 @@ public sealed class OutboxRelayIntegrationTests
         public TaskCompletionSource? Compuerta { get; init; }
         public TaskCompletionSource PrimeraPublicacionIniciada { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        public Dictionary<Guid, string> CorrelationIds { get; } = [];
+
         public IReadOnlyList<Guid> Publicados
         {
             get { lock (_publicados) return _publicados.ToList(); }
@@ -151,7 +182,7 @@ public sealed class OutboxRelayIntegrationTests
                 throw new InvalidOperationException("broker caído simulado");
         }
 
-        public async Task PublishRawAsync(string routingKey, string jsonPayload, string messageId, CancellationToken cancellationToken = default)
+        public async Task PublishRawAsync(string routingKey, string jsonPayload, string messageId, string correlationId, CancellationToken cancellationToken = default)
         {
             AsegurarConexion();
             var id = Guid.Parse(messageId);
@@ -167,7 +198,10 @@ public sealed class OutboxRelayIntegrationTests
             }
 
             lock (_publicados)
+            {
                 _publicados.Add(id);
+                CorrelationIds[id] = correlationId;
+            }
         }
     }
 }

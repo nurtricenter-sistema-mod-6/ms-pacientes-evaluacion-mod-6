@@ -43,7 +43,7 @@ public sealed class RabbitMqEventPublisher : IEventPublisher, IPublicadorOutbox,
         }
     }
 
-    public Task PublishRawAsync(string routingKey, string jsonPayload, string messageId, CancellationToken cancellationToken = default)
+    public Task PublishRawAsync(string routingKey, string jsonPayload, string messageId, string correlationId, CancellationToken cancellationToken = default)
     {
         var body = Encoding.UTF8.GetBytes(jsonPayload);
 
@@ -56,6 +56,7 @@ public sealed class RabbitMqEventPublisher : IEventPublisher, IPublicadorOutbox,
                 properties.Persistent = true;
                 properties.ContentType = "application/json";
                 properties.MessageId = messageId;
+                properties.CorrelationId = correlationId; // H3
                 properties.Timestamp = new AmqpTimestamp(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
 
                 channel.BasicPublish(_options.Exchange, routingKey, properties, body);

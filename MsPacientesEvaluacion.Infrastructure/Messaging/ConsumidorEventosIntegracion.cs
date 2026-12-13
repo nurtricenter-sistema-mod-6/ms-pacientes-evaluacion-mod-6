@@ -131,12 +131,19 @@ public sealed class ConsumidorEventosIntegracion : BackgroundService
             ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ea.RoutingKey + json)))
             : ea.BasicProperties.MessageId;
 
+        // H3: los logs del mensaje llevan su correlation_id (o el message_id si no trae uno válido).
+        var correlationId = ea.BasicProperties?.CorrelationId;
+        using var scopeDeLog = _logger.BeginScope(new Dictionary<string, object>
+        {
+            ["CorrelationId"] = ProcesadorMensajeIntegracion.CorrelacionDe(correlationId, messageId),
+        });
+
         try
         {
             using var scope = _scopeFactory.CreateScope();
             var procesador = scope.ServiceProvider.GetRequiredService<ProcesadorMensajeIntegracion>();
 
-            switch (await procesador.ProcesarAsync(ea.RoutingKey, messageId, json, stoppingToken))
+            switch (await procesador.ProcesarAsync(ea.RoutingKey, messageId, json, stoppingToken, correlationId))
             {
                 case ResultadoProceso.Duplicado:
                     _logger.LogInformation("[Inbox] Mensaje {MessageId} ({RoutingKey}) ya procesado; se ignora.", messageId, ea.RoutingKey);

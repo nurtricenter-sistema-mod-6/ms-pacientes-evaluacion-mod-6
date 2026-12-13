@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MsPacientesEvaluacion.Application.Interfaces;
+using MsPacientesEvaluacion.Infrastructure.Correlacion;
 using MsPacientesEvaluacion.Infrastructure.Inbox;
 using MsPacientesEvaluacion.Infrastructure.Persistence;
 
@@ -32,8 +33,20 @@ public sealed class ProcesadorMensajeIntegracion
         _reloj = reloj;
     }
 
-    public async Task<ResultadoProceso> ProcesarAsync(string routingKey, string messageId, string json, CancellationToken cancellationToken)
+    /// <summary>
+    /// H3: el correlation_id del mensaje si es válido; si falta o no lo es, su message_id.
+    /// </summary>
+    public static string CorrelacionDe(string? correlationId, string messageId) =>
+        ContextoDeCorrelacion.EsValido(correlationId) ? correlationId! : messageId;
+
+    /// <summary>
+    /// Procesa el mensaje con su correlation_id (<see cref="CorrelacionDe"/>) como contexto: inbox,
+    /// efecto y lo que el manejador escriba en el outbox lo heredan.
+    /// </summary>
+    public async Task<ResultadoProceso> ProcesarAsync(string routingKey, string messageId, string json, CancellationToken cancellationToken, string? correlationId = null)
     {
+        using var contexto = ContextoDeCorrelacion.Establecer(CorrelacionDe(correlationId, messageId));
+
         if (await _context.EventosProcesados.AnyAsync(e => e.MessageId == messageId, cancellationToken))
             return ResultadoProceso.Duplicado;
 

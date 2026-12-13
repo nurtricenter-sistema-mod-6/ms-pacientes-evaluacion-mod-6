@@ -149,7 +149,10 @@ if (app.Configuration.GetValue("Database:MigrarAlArrancar", true))
     scope.ServiceProvider.GetRequiredService<PacientesDbContext>().Database.Migrate();
 }
 
-// Primero del pipeline: traduce cualquier fallo de abajo a {codigo, mensaje} una sola vez (D2).
+// H3: primero del pipeline, así toda respuesta (también los errores) lleva X-Correlation-Id.
+app.UseMiddleware<CorrelacionMiddleware>();
+
+// Traduce cualquier fallo de abajo a {codigo, mensaje} una sola vez (D2).
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 // D2.1: los errores del framework sin cuerpo (ruta inexistente, método no permitido,

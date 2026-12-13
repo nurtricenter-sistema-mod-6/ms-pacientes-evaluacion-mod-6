@@ -74,13 +74,18 @@ public sealed class ProcesadorOutbox
         {
             try
             {
-                await _publicador.PublishRawAsync(mensaje.RoutingKey, mensaje.Payload, mensaje.Id.ToString(), ct);
+                // H3: una fila anterior a la columna sale con su message_id como correlation_id.
+                var correlationId = mensaje.CorrelationId ?? mensaje.Id.ToString();
+                await _publicador.PublishRawAsync(mensaje.RoutingKey, mensaje.Payload, mensaje.Id.ToString(), correlationId, ct);
                 mensaje.ProcesadoEn = _reloj.GetUtcNow().UtcDateTime;
                 publicados++;
 
-                _logger.LogInformation(
-                    "[Outbox] Publicado {Tipo} (routingKey={RoutingKey}, outboxId={Id}).",
-                    mensaje.Tipo, mensaje.RoutingKey, mensaje.Id);
+                using (_logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = correlationId }))
+                {
+                    _logger.LogInformation(
+                        "[Outbox] Publicado {Tipo} (routingKey={RoutingKey}, outboxId={Id}, correlationId={CorrelationId}).",
+                        mensaje.Tipo, mensaje.RoutingKey, mensaje.Id, correlationId);
+                }
             }
             catch (Exception ex)
             {
